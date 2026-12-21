@@ -140,6 +140,7 @@ main:focus-visible, section:focus-visible { outline-offset: -4px; }
 /* T011: apply this motion section only after T010 Red. */
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+  html:has(a[href^="#"]:focus-visible) { scroll-behavior: auto; }
   @supports (animation-timeline: view()) and (animation-range: entry 0% entry 35%) {
     @keyframes enter-panel { from { background-color: rgba(16,34,54,.4); border-color: #1b3146; } to { background-color: var(--panel); border-color: var(--line); } }
     .panel { animation: enter-panel 1ms linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }

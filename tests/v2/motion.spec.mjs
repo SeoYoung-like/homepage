@@ -152,6 +152,8 @@ test('(a) 기본 모션에서 전환 대상의 스크롤 지점별 계산 색상
       expect.soft(mediaWithoutSupports, 'no-preference 안 @supports 밖 animation 선언').not.toMatch(/animation:\s*enter-/);
     }
     expect.soft(media.body, '부드러운 스크롤은 no-preference 안에만').toContain('scroll-behavior: smooth');
+    // 키보드 :focus-visible 내부 앵커 포커스에만 auto를 두어 포커스 스크롤 경합을 없앤다(일반 smooth는 유지).
+    expect.soft(media.body, '키보드 내부 앵커 포커스 auto 범위').toMatch(/html:has\(a\[href\^="#"\]:focus-visible\)\s*\{\s*scroll-behavior:\s*auto;\s*\}/);
     const outside = (css.slice(0, media.start) + css.slice(media.end));
     expect.soft(outside, '조건 밖 animation-timeline').not.toContain('animation-timeline');
     expect.soft(outside, '조건 밖 enter-* keyframes').not.toContain('@keyframes enter-');
@@ -512,6 +514,145 @@ test('(g) Footer 링크 Tab→Enter 뒤 대상 제목이 화면 안에 보이고
     expect.soft(focusSamples.every((s) => s.active === targetId), `${hash} 정착 중 section 포커스 유지`).toBe(true);
     await expect.poll(() => headingInViewport(page, targetId), { message: `${hash} 제목 화면 안` }).toBe(true);
     await expectSectionFocus(page, targetId, hash);
+  }
+});
+
+test('(h) 키보드 내부 앵커 포커스에서는 포커스 스크롤이 즉시 이동하고 rapid Tab→Enter에도 제목이 화면 안이며 일반 smooth는 유지된다', async ({ page }) => {
+  const footerHashes = ['#top', '#about', '#areas'];
+  const tabCount = { '#top': 4, '#about': 5, '#areas': 6 };
+
+  // 1) 키보드 포커스 상태: :focus-visible 내부 앵커가 포커스되면 scroll-behavior auto, 진행 중 포커스 스크롤 없음.
+  for (const hash of footerHashes) {
+    await page.goto('/');
+    const initial = await page.evaluate(() => ({
+      noPreference: matchMedia('(prefers-reduced-motion: no-preference)').matches,
+      scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+    }));
+    expect.soft(initial.noPreference, `${hash} 기본 모션 no-preference`).toBe(true);
+    expect.soft(initial.scrollBehavior, `${hash} 포커스 전 기본 smooth`).toBe('smooth');
+    const link = page.locator(`footer a[href="${hash}"]`);
+    let reached = false;
+    for (let presses = 0; presses < 10; presses += 1) {
+      await page.keyboard.press('Tab');
+      if (await link.evaluate((el) => el === document.activeElement)) {
+        reached = true;
+        break;
+      }
+    }
+    expect(reached, `${hash} Footer 링크 Tab 도달`).toBe(true);
+    const focused = await page.evaluate((h) => {
+      const linkEl = document.querySelector(`footer a[href="${h}"]`);
+      const rect = linkEl.getBoundingClientRect();
+      return {
+        activeHref: document.activeElement.getAttribute('href'),
+        focusVisible: linkEl.matches(':focus-visible'),
+        scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+        scopeMatch: document.documentElement.matches(':has(a[href^="#"]:focus-visible)'),
+        scrollY: window.scrollY,
+        linkVisible: rect.top >= 0 && rect.bottom <= window.innerHeight && rect.height > 0,
+      };
+    }, hash);
+    expect.soft(focused.activeHref, `${hash} Footer 링크 포커스`).toBe(hash);
+    expect.soft(focused.focusVisible, `${hash} Footer 링크 :focus-visible`).toBe(true);
+    expect.soft(focused.scrollBehavior, `${hash} 키보드 내부 앵커 포커스 scroll-behavior`).toBe('auto');
+    expect.soft(focused.scopeMatch, `${hash} 키보드 내부 앵커 스코프 일치`).toBe(true);
+    // 포커스 스크롤은 진행 중 애니메이션 없이 이미 도착·안정 상태여야 한다(경합할 pending 스크롤 없음).
+    const laterY = await page.waitForTimeout(80).then(() => page.evaluate(() => Math.round(window.scrollY)));
+    expect.soft(Math.round(focused.scrollY), `${hash} 포커스 직후 스크롤 위치 안정`).toBe(laterY);
+    expect.soft(focused.linkVisible, `${hash} 포커스 링크 화면 안`).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${hash}$`));
+    const targetId = hash.slice(1);
+    await expect.poll(() => page.evaluate(() => document.activeElement.id), { message: `${hash} section 포커스` }).toBe(targetId);
+    await expect.poll(() => headingInViewport(page, targetId), { message: `${hash} 제목 화면 안` }).toBe(true);
+    await expectSectionFocus(page, targetId, hash);
+    const restored = await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior);
+    expect.soft(restored, `${hash} 포커스 이동 뒤 일반 smooth 복귀`).toBe('smooth');
+  }
+
+  // 2) rapid immediate Tab→Enter: Tab 직후 중간 평가 없이 바로 Enter, 스크롤 정착 뒤 제목 화면 안·section 포커스.
+  for (const hash of footerHashes) {
+    for (let round = 0; round < 2; round += 1) {
+      await page.goto('/');
+      for (let i = 0; i < tabCount[hash]; i += 1) await page.keyboard.press('Tab');
+      const focusedHref = await page.evaluate(() => document.activeElement.getAttribute('href'));
+      expect.soft(focusedHref, `${hash} rapid Tab 도달`).toBe(hash);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`${hash}$`));
+      const targetId = hash.slice(1);
+      await expect.poll(() => page.evaluate(() => document.activeElement.id), { message: `${hash} rapid section 포커스` }).toBe(targetId);
+      // 스크롤이 정착한 뒤에만 제목 화면 안을 판정한다(일시 통과 방지).
+      const settled = await settleScroll(page);
+      await expect.poll(() => headingInViewport(page, targetId), { message: `${hash} rapid 정착 뒤 제목 화면 안` }).toBe(true);
+      await expectSectionFocus(page, targetId, hash);
+      console.log(`(h) rapid ${hash} round=${round} settledY=${settled}`);
+    }
+  }
+
+  // 3) 건너뛰기 링크 키보드 포커스·즉시 Enter.
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  const skip = await page.evaluate(() => ({
+    className: document.activeElement.className,
+    focusVisible: document.activeElement.matches(':focus-visible'),
+    scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+  }));
+  expect.soft(skip.className, '건너뛰기 링크 포커스').toBe('skip-link');
+  expect.soft(skip.focusVisible, '건너뛰기 링크 :focus-visible').toBe(true);
+  expect.soft(skip.scrollBehavior, '건너뛰기 링크 포커스 scroll-behavior').toBe('auto');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#main$/);
+  await expect.poll(() => page.evaluate(() => document.activeElement.id), { message: '#main 포커스' }).toBe('main');
+  const mainState = await page.evaluate(() => {
+    const el = document.querySelector('#main');
+    const rect = el.getBoundingClientRect();
+    return {
+      focusVisible: el.matches(':focus-visible'),
+      top: rect.top,
+      height: rect.height,
+      scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+    };
+  });
+  expect.soft(mainState.focusVisible, '#main :focus-visible').toBe(true);
+  expect.soft(mainState.top >= 0 && mainState.top < page.viewportSize().height && mainState.height > 0, '#main 화면 안').toBe(true);
+  expect.soft(mainState.scrollBehavior, '#main 포커스 뒤 일반 smooth 복귀').toBe('smooth');
+
+  // 4) 일반 포인터 앵커 이동은 smooth 유지(#top·#about은 실제 중간 스크롤 위치 관찰, #areas는 최종 상태).
+  for (const hash of footerHashes) {
+    await page.goto('/');
+    const pre = await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior);
+    expect.soft(pre, `${hash} 포인터 클릭 전 smooth`).toBe('smooth');
+    const link = page.locator(`footer a[href="${hash}"]`);
+    await link.scrollIntoViewIfNeeded();
+    const startY = await page.evaluate(() => Math.round(window.scrollY));
+    await link.click();
+    const samples = [];
+    for (let i = 0; i < 16; i += 1) {
+      samples.push(await page.evaluate(() => Math.round(window.scrollY)));
+      await page.waitForTimeout(25);
+    }
+    const settled = await settleScroll(page);
+    const finalState = await page.evaluate((h) => {
+      const id = h.slice(1);
+      const heading = id === 'top' ? document.querySelector('h1') : document.querySelector(`#${id} h2`);
+      const rect = heading.getBoundingClientRect();
+      return {
+        hash: location.hash,
+        active: document.activeElement.id,
+        scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+        visible: rect.top >= 0 && rect.bottom <= window.innerHeight,
+      };
+    }, hash);
+    const unique = [...new Set(samples)];
+    console.log(`(h) pointer ${hash} startY=${startY} samples=${unique.join(',')} settled=${settled} final=${JSON.stringify(finalState)}`);
+    expect.soft(finalState.hash, `${hash} 포인터 해시`).toBe(hash);
+    expect.soft(finalState.active, `${hash} 포인터 section 포커스`).toBe(hash.slice(1));
+    expect.soft(finalState.visible, `${hash} 포인터 제목 화면 안`).toBe(true);
+    expect.soft(finalState.scrollBehavior, `${hash} 포인터 이동 뒤 smooth`).toBe('smooth');
+    if (hash !== '#areas') {
+      const intermediates = unique.filter((y) => y !== startY && y !== settled);
+      expect.soft(intermediates.length, `${hash} 포인터 smooth 중간 위치 관찰(${unique.join(',')})`).toBeGreaterThan(0);
+    }
   }
 });
 
