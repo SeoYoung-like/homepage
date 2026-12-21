@@ -272,6 +272,9 @@ test('(b) stylesheet는 지문 이름 하나이고 Git 게시 바이트 지문�
 });
 
 test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 토큰 표와 같다', async ({ page, request, baseURL }) => {
+  // 인계본 토큰 표는 모션 감소의 최종(쉬는) 상태에서 실측했고 정상 최종 상태와 같은 규칙이다(design.md "역할별 계산 토큰").
+  // 스크롤 전환 시작 상태가 아니라 최종 토큰을 재도록 reducedMotion reduce에서 읽는다.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const fonts = [];
   page.on('request', (r) => /\.(?:woff2?|ttf|otf|eot)(?:$|\?)/i.test(r.url()) && fonts.push(r.url()));
   await page.goto('/');

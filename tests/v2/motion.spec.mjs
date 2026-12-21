@@ -1,0 +1,415 @@
+import { test, expect } from '@playwright/test';
+
+// V2 스크롤 전환·모션·대체 상태 검사(FR-009·FR-011·FR-013, US4, SC-004).
+// 전환 대상·속성·범위·값은 디자인 인계 v2.1(design.md) "스크롤 전환" 표에서 가져온 고정 상수다.
+
+const RESUME = 'https://seoyoung-like.github.io/blueseo-resume/';
+const GITHUB = 'https://github.com/SeoYoung-like';
+const HERO = 'main#main > section#top';
+
+const PANEL_START_BG = { r: 16, g: 34, b: 54, a: 0.4 };
+const PANEL_MID_BG = { r: 16, g: 34, b: 54, a: 0.64 };
+const PANEL_END_BG = { r: 16, g: 34, b: 54, a: 0.88 };
+const BORDER_START = { r: 27, g: 49, b: 70, a: 1 };
+const BORDER_MID = { r: 39, g: 63.5, b: 87, a: 1 };
+const BORDER_END = { r: 51, g: 78, b: 104, a: 1 };
+
+const parseColor = (css) => {
+  const match = css.match(/rgba?\(([^)]+)\)/);
+  const parts = match[1].split(',').map((value) => parseFloat(value));
+  return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
+};
+
+const expectColor = (css, expected, label, tolerance = 1.2, alphaTolerance = 0.03) => {
+  const actual = parseColor(css);
+  for (const key of ['r', 'g', 'b']) {
+    const limit = key === 'g' && expected === BORDER_MID ? 1.5 : tolerance;
+    expect.soft(Math.abs(actual[key] - expected[key]), `${label}.${key} ${css} ≈ ${JSON.stringify(expected)}`).toBeLessThanOrEqual(limit);
+  }
+  expect.soft(Math.abs(actual.a - expected.a), `${label}.a ${css} ≈ ${JSON.stringify(expected)}`).toBeLessThanOrEqual(alphaTolerance);
+};
+
+const contrastChannel = (value) => {
+  const c = value / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const luminance = ({ r, g, b }) => 0.2126 * contrastChannel(r) + 0.7152 * contrastChannel(g) + 0.0722 * contrastChannel(b);
+const contrastRatio = (a, b) => {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+};
+
+function extractBlock(css, marker) {
+  const start = css.indexOf(marker);
+  if (start < 0) return null;
+  const open = css.indexOf('{', start);
+  if (open < 0) return null;
+  let depth = 0;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === '{') depth += 1;
+    else if (css[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return { start, end: i + 1, body: css.slice(open + 1, i) };
+    }
+  }
+  return null;
+}
+
+const instantScroll = async (page, top) => {
+  await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+};
+
+test('(a) 기본 모션에서 전환 대상의 스크롤 지점별 계산 색상이 인계표와 같고 선언이 조건 안에만 있다', async ({ page, request, baseURL }) => {
+  await page.goto('/');
+  const support = await page.evaluate(() => ({
+    timeline: CSS.supports('animation-timeline: view()'),
+    range: CSS.supports('animation-range: entry 0% entry 35%'),
+    noPreference: matchMedia('(prefers-reduced-motion: no-preference)').matches,
+  }));
+  expect.soft(support.timeline, 'animation-timeline: view() 지원').toBe(true);
+  expect.soft(support.range, 'animation-range: entry 0% entry 35% 지원').toBe(true);
+  expect.soft(support.noPreference, '기본 모션 no-preference').toBe(true);
+
+  // CSS 원문: 전환 선언은 @media (prefers-reduced-motion: no-preference) 안의 @supports에만 있다.
+  const href = await page.locator('link[rel="stylesheet"]').getAttribute('href');
+  const rawCss = (await (await request.get(new URL(href, `${baseURL}/`).href)).text()).replaceAll('\r\n', '\n');
+  const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const media = extractBlock(css, '@media (prefers-reduced-motion: no-preference)');
+  expect.soft(media, 'no-preference 미디어 블록').not.toBeNull();
+  if (media) {
+    const supportsMarker = '@supports (animation-timeline: view()) and (animation-range: entry 0% entry 35%)';
+    const supports = extractBlock(media.body, supportsMarker);
+    expect.soft(supports, 'view() 타임라인 @supports 블록').not.toBeNull();
+    if (supports) {
+      expect.soft(supports.body, 'enter-panel keyframes').toContain('@keyframes enter-panel');
+      expect.soft(supports.body, 'enter-footer keyframes').toContain('@keyframes enter-footer');
+      expect.soft(supports.body, 'animation-timeline: view()').toContain('animation-timeline: view()');
+      expect.soft(supports.body, 'animation-range').toContain('animation-range: entry 0% entry 35%');
+      expect.soft(supports.body, '.panel 전환').toMatch(/\.panel\s*\{[^}]*animation:\s*enter-panel/);
+      expect.soft(supports.body, '.footer 전환').toMatch(/\.footer\s*\{[^}]*animation:\s*enter-footer/);
+    }
+    expect.soft(media.body, '부드러운 스크롤은 no-preference 안에만').toContain('scroll-behavior: smooth');
+    const outside = (css.slice(0, media.start) + css.slice(media.end));
+    expect.soft(outside, '조건 밖 animation-timeline').not.toContain('animation-timeline');
+    expect.soft(outside, '조건 밖 enter-* keyframes').not.toContain('@keyframes enter-');
+    expect.soft(outside, '조건 밖 smooth scroll').not.toContain('scroll-behavior: smooth');
+  }
+
+  const targets = [
+    { name: '#about', selector: '#about', background: true },
+    { name: '#areas', selector: '#areas', background: true },
+    { name: 'footer', selector: 'footer', background: false },
+  ];
+  for (const target of targets) {
+    await instantScroll(page, 0);
+    const metrics = await page.evaluate((selector) => {
+      const el = document.querySelector(selector);
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const max = document.documentElement.scrollHeight - vh;
+      const docTop = rect.top + window.scrollY;
+      const rawStart = docTop - vh;
+      const rawEnd = rawStart + 0.35 * Math.min(rect.height, vh);
+      const start = Math.max(0, Math.min(max, rawStart));
+      const end = Math.max(start, Math.min(max, rawEnd));
+      return { height: rect.height, vh, max, rawStart, rawEnd, start, end };
+    }, target.selector);
+    const before = Math.max(0, Math.floor(metrics.start) - 1);
+    const middle = Math.round((metrics.start + metrics.end) / 2);
+    const after = Math.min(metrics.max, Math.ceil(metrics.end) + 1);
+    const read = async (y) => {
+      await instantScroll(page, y);
+      return page.evaluate((selector) => {
+        const style = getComputedStyle(document.querySelector(selector));
+        return { background: style.backgroundColor, border: style.borderTopColor, scrollY: window.scrollY };
+      }, target.selector);
+    };
+    const startStyle = await read(before);
+    const midStyle = await read(middle);
+    const endStyle = await read(after);
+    console.log(
+      `(a) ${target.name} ${metrics.vh}px start=${metrics.start.toFixed(1)} mid=${middle} end=${metrics.end.toFixed(1)} ` +
+        `before=${startStyle.background}/${startStyle.border} mid=${midStyle.background}/${midStyle.border} after=${endStyle.background}/${endStyle.border}`,
+    );
+
+    expectColor(startStyle.border, BORDER_START, `${target.name} 시작 border`);
+    expectColor(midStyle.border, BORDER_MID, `${target.name} 중간 border`);
+    expectColor(endStyle.border, BORDER_END, `${target.name} 끝 border`);
+    expect.soft(startStyle.border, `${target.name} border 실제 변화`).not.toBe(endStyle.border);
+    if (target.background) {
+      expectColor(startStyle.background, PANEL_START_BG, `${target.name} 시작 background`);
+      expectColor(midStyle.background, PANEL_MID_BG, `${target.name} 중간 background`);
+      expectColor(endStyle.background, PANEL_END_BG, `${target.name} 끝 background`);
+      expect.soft(startStyle.background, `${target.name} background 실제 변화`).not.toBe(endStyle.background);
+    }
+  }
+});
+
+async function expectFinalAndStill(page, selector) {
+  await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    const rect = el.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const max = document.documentElement.scrollHeight - vh;
+    const target = Math.max(0, Math.min(max, rect.top + window.scrollY + rect.height / 2 - vh / 2));
+    window.scrollTo({ top: target, behavior: 'instant' });
+  }, selector);
+  await page.waitForTimeout(180);
+  const first = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    return {
+      opacity: style.opacity,
+      visibility: style.visibility,
+      background: style.backgroundColor,
+      border: style.borderTopColor,
+      box: [box.x, box.y, box.width, box.height],
+    };
+  }, selector);
+  await page.waitForTimeout(200);
+  const second = await page.evaluate((sel) => {
+    const box = document.querySelector(sel).getBoundingClientRect();
+    return [box.x, box.y, box.width, box.height];
+  }, selector);
+  expect.soft(first.opacity, `${selector} opacity`).toBe('1');
+  expect.soft(first.visibility, `${selector} visibility`).toBe('visible');
+  expect.soft(second, `${selector} 경계 상자 정지(200ms 간격)`).toEqual(first.box);
+  expectColor(first.border, BORDER_END, `${selector} 최종 border`);
+  if (selector !== 'footer') expectColor(first.background, PANEL_END_BG, `${selector} 최종 background`);
+}
+
+test('(b) 각 영역은 중앙 또는 도달 가능한 최대 위치에서 최종 상태로 보이고 정지해 있으며 모션 감소·JS 비활성에서도 같다', async ({ page, browser, baseURL }, testInfo) => {
+  for (const selector of ['#about', '#areas', 'footer']) {
+    await page.goto('/');
+    await expectFinalAndStill(page, selector);
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const selector of ['#about', '#areas', 'footer']) {
+    await page.goto('/');
+    await expectFinalAndStill(page, selector);
+  }
+  await page.emulateMedia({ reducedMotion: null });
+
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport: testInfo.project.use.viewport });
+  const noJs = await context.newPage();
+  for (const selector of ['#about', '#areas', 'footer']) {
+    await noJs.goto('/');
+    await expectFinalAndStill(noJs, selector);
+  }
+  await context.close();
+});
+
+test('(c) Hero 두 링크 경계 상자는 스크롤 전환 뒤에도 같고 layout-shift 누적이 0.01 이하이다', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__layoutShifts = [];
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) window.__layoutShifts.push(entry.value);
+      }).observe({ type: 'layout-shift', buffered: true });
+    } catch {
+      // layout-shift 미지원 환경은 빈 배열로 남는다.
+    }
+  });
+  await page.goto('/');
+  const measure = () =>
+    page.evaluate((urls) =>
+      urls.map((url) => {
+        const box = document.querySelector(`#top a[href="${url}"]`).getBoundingClientRect();
+        return [box.x, box.y, box.width, box.height];
+      }),
+    [RESUME, GITHUB]);
+  const initial = await measure();
+  for (const selector of ['#about', '#areas', 'footer']) {
+    await page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 40, behavior: 'instant' });
+    }, selector);
+    await page.waitForTimeout(120);
+  }
+  await instantScroll(page, 0);
+  await page.waitForTimeout(120);
+  const afterScroll = await measure();
+  const shifts = await page.evaluate(() => (window.__layoutShifts ?? []).reduce((sum, value) => sum + value, 0));
+  console.log(`(c) initial=${JSON.stringify(initial)} after=${JSON.stringify(afterScroll)} layoutShift=${shifts}`);
+  expect.soft(afterScroll, '스크롤 전환 뒤 Hero 링크 경계 상자').toEqual(initial);
+  expect.soft(shifts, 'layout-shift 누적').toBeLessThanOrEqual(0.01);
+});
+
+test('(d) 특성화: JavaScript 비활성에서도 모든 영역 문구가 보이고 Hero·Footer 링크가 동작한다', async ({ browser, baseURL }, testInfo) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport: testInfo.project.use.viewport });
+  const page = await context.newPage();
+  await page.goto('/');
+  const copy = await page.evaluate(() => ({
+    h1: document.querySelector('h1')?.textContent.trim(),
+    role: document.querySelector('.hero-role')?.textContent.trim(),
+    intro: [...document.querySelectorAll('.hero-intro p')].map((p) => p.textContent.trim()),
+    about: document.querySelector('#about .lead')?.textContent.trim(),
+    areas: document.querySelector('#areas .core-areas h3')?.textContent.trim(),
+    footer: document.querySelector('.footer-brand')?.textContent.trim(),
+  }));
+  expect(copy).toEqual({
+    h1: 'BlueSEO',
+    role: 'AI-Native Developer',
+    intro: [
+      '웹 크롤링·Python·AI/AX에 특화된 개발자입니다.',
+      '프로토타입을 풀스택·모바일·GUI 앱으로 제품화하며 배포와 운영까지 맡습니다.',
+    ],
+    about: '웹 크롤링·Python·AI/AX 전문성을 바탕으로 제품 개발부터 배포와 운영까지 수행합니다.',
+    areas: 'Web Crawling',
+    footer: 'BlueSEO',
+  });
+  for (const selector of ['#about', '#areas', 'footer']) {
+    await expectFinalAndStill(page, selector);
+  }
+
+  // Hero 링크: 같은 탭에서 외부 목적지로 이동한다(스텁).
+  const visited = [];
+  await page.route((url) => url.hostname !== '127.0.0.1', (route) => {
+    if (route.request().isNavigationRequest()) visited.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>stub</title>' });
+  });
+  for (const [url, label] of [[RESUME, 'Resume'], [GITHUB, 'GitHub']]) {
+    await page.goto('/');
+    await page.locator(`${HERO} a[href="${url}"]`).click();
+    await expect(page).toHaveURL(url);
+    expect(label).toBeTruthy();
+  }
+  expect(visited).toEqual([RESUME, GITHUB]);
+  expect(context.pages()).toHaveLength(1);
+
+  // Footer 링크: 앵커로 이동한다.
+  await page.goto('/');
+  await page.locator('footer a[href="#about"]').click();
+  await expect(page).toHaveURL(/#about$/);
+  await expect.poll(() => page.evaluate(() => {
+    const rect = document.querySelector('#about h2').getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= window.innerHeight;
+  })).toBe(true);
+  await context.close();
+});
+
+test('(e) 특성화: 모션 감소에서 애니메이션·전환·부드러운 스크롤·영상이 없다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+  const result = await page.evaluate(() => {
+    const found = [];
+    for (const element of document.querySelectorAll('*')) {
+      for (const pseudo of [null, '::before', '::after']) {
+        const style = getComputedStyle(element, pseudo);
+        const animated = style.animationName.split(',').some((name) => name.trim() !== 'none');
+        const seconds = style.transitionDuration.split(',').reduce((sum, value) => sum + parseFloat(value), 0);
+        if (animated || seconds !== 0) found.push(`${element.tagName.toLowerCase()}${pseudo ?? ''} animation=${style.animationName} transition=${style.transitionDuration}`);
+      }
+    }
+    return {
+      moving: found,
+      scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+      media: document.querySelectorAll('video, canvas').length,
+    };
+  });
+  console.log(`(e) 움직임 ${result.moving.length}, scroll-behavior ${result.scrollBehavior}, video·canvas ${result.media}`);
+  expect(result.moving).toEqual([]);
+  expect.soft(result.scrollBehavior, 'scroll-behavior').toBe('auto');
+  expect.soft(result.media, 'video·canvas').toBe(0);
+});
+
+test('(f) 특성화: 배경 요청 실패에도 대체 배경색 위 대비와 첫 화면 경계가 유지된다', async ({ page }) => {
+  let aborted = 0;
+  await page.route('**/hero-optics.svg', (route) => {
+    aborted += 1;
+    return route.abort();
+  });
+  await page.goto('/');
+  await expect.poll(() => aborted, { message: '배경 차단 호출' }).toBeGreaterThanOrEqual(1);
+  const state = await page.evaluate((urls) => {
+    const hero = document.querySelector('#top');
+    const fallback = getComputedStyle(hero).backgroundColor;
+    const boxes = [];
+    const targets = [
+      ['h1', hero.querySelector('h1')],
+      ['역할', hero.querySelector('.hero-role')],
+      ['소개 1', hero.querySelector('.hero-intro p:first-child')],
+      ['소개 2', hero.querySelector('.hero-intro p:last-child')],
+      ['Resume', hero.querySelector(`a[href="${urls[0]}"]`)],
+      ['GitHub', hero.querySelector(`a[href="${urls[1]}"]`)],
+    ];
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const styles = [];
+    for (const [name, el] of targets) {
+      const box = el.getBoundingClientRect();
+      boxes.push({ name, inside: box.left >= 0 && box.top >= 0 && box.right <= vw + 0.01 && box.bottom <= vh + 0.01, box: [box.x, box.y, box.width, box.height] });
+      const style = getComputedStyle(el);
+      styles.push({
+        name,
+        color: style.color,
+        background: el.closest('a') ? getComputedStyle(el.closest('a')).backgroundColor : fallback,
+        size: parseFloat(style.fontSize),
+        weight: Number(style.fontWeight),
+      });
+    }
+    return {
+      fallback,
+      scrollY: window.scrollY,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      brokenImages: [...document.images].filter((image) => image.complete && !image.naturalWidth).length,
+      boxes,
+      styles,
+    };
+  }, [RESUME, GITHUB]);
+  console.log(`(f) aborted=${aborted} fallback=${state.fallback} overflow=${state.overflow} boxes=${state.boxes.every((b) => b.inside)}`);
+  expect.soft(state.scrollY, '첫 화면 scrollY').toBe(0);
+  expect.soft(state.overflow, '가로 넘침').toBe(0);
+  expect.soft(state.brokenImages, '깨진 이미지').toBe(0);
+  for (const item of state.boxes) expect.soft(item.inside, `${item.name} 첫 화면 경계 ${JSON.stringify(item.box)}`).toBe(true);
+  for (const item of state.styles) {
+    const color = parseColor(item.color);
+    const background = parseColor(item.background);
+    const ratio = contrastRatio(color, background);
+    const large = item.size >= 24 || (item.size >= 18.66 && item.weight >= 700);
+    const minimum = large ? 3 : 4.5;
+    expect.soft(ratio, `${item.name} 대비 ${ratio.toFixed(2)} / ${minimum}`).toBeGreaterThanOrEqual(minimum);
+  }
+});
+
+test('(g) Footer 링크 Tab→Enter 뒤 대상 제목이 화면 안에 보이고 section이 포커스된다', async ({ page }) => {
+  for (const hash of ['#top', '#about', '#areas']) {
+    await page.goto('/');
+    const link = page.locator(`footer a[href="${hash}"]`);
+    let reached = false;
+    for (let presses = 0; presses < 10; presses += 1) {
+      await page.keyboard.press('Tab');
+      if (await link.evaluate((el) => el === document.activeElement)) {
+        reached = true;
+        break;
+      }
+    }
+    expect(reached, `${hash} Footer 링크 Tab 도달`).toBe(true);
+    // Tab 포커스 이동의 부드러운 스크롤이 끝난 뒤 Enter를 누른다(진행 중 스크롤이 앵커 이동을 덮지 않게).
+    let last = -1;
+    for (let i = 0; i < 30; i += 1) {
+      const y = await page.evaluate(() => window.scrollY);
+      if (y === last) break;
+      last = y;
+      await page.waitForTimeout(120);
+    }
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${hash}$`));
+    const targetId = hash.slice(1);
+    await expect.poll(() => page.evaluate(() => document.activeElement.id), { message: `${hash} section 포커스` }).toBe(targetId);
+    await expect
+      .poll(
+        () =>
+          page.evaluate((id) => {
+            const heading = id === 'top' ? document.querySelector('h1') : document.querySelector(`#${id} h2`);
+            const rect = heading.getBoundingClientRect();
+            return rect.top >= 0 && rect.bottom <= window.innerHeight && rect.height > 0;
+          }, targetId),
+        { message: `${hash} 제목 화면 안` },
+      )
+      .toBe(true);
+  }
+});

@@ -137,3 +137,15 @@ main:focus-visible, section:focus-visible { outline-offset: -4px; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
+/* T011: apply this motion section only after T010 Red. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 35%) {
+    @keyframes enter-panel { from { background-color: rgba(16,34,54,.4); border-color: #1b3146; } to { background-color: var(--panel); border-color: var(--line); } }
+    .panel { animation: enter-panel 1ms linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+    @keyframes enter-footer { from { border-color: #1b3146; } to { border-color: var(--line); } }
+    .footer { animation: enter-footer 1ms linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+    .panel:focus-within, .footer:focus-within, .panel:target { animation: none; }
+  }
+}
+
