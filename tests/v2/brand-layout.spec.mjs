@@ -83,6 +83,7 @@ const TYPOGRAPHY = {
     '.product-areas strong': [16, 650, 24, -0.16],
     '.product-areas li span': [16, 400, 27.2, -0.16],
     '.button-primary': [16, 650, 22.4, 'normal'],
+    '.button-secondary': [16, 650, 22.4, 'normal'],
     '.external-mark': [18, 650, 18, 'normal'],
     '.footer-brand': [22, 700, 26.4, -0.77],
     '.footer a': [16, 500, 22.4, 'normal'],
@@ -105,6 +106,7 @@ const TYPOGRAPHY = {
     '.product-areas strong': [16, 650, 24, -0.16],
     '.product-areas li span': [16, 400, 27.2, -0.16],
     '.button-primary': [16, 650, 22.4, 'normal'],
+    '.button-secondary': [16, 650, 22.4, 'normal'],
     '.external-mark': [18, 650, 18, 'normal'],
     '.footer-brand': [22, 700, 26.4, -0.77],
     '.footer a': [16, 500, 22.4, 'normal'],
@@ -127,6 +129,7 @@ const TYPOGRAPHY = {
     '.product-areas strong': [16, 650, 24, -0.16],
     '.product-areas li span': [16, 400, 27.2, -0.16],
     '.button-primary': [16, 650, 22.4, 'normal'],
+    '.button-secondary': [16, 650, 22.4, 'normal'],
     '.external-mark': [18, 650, 18, 'normal'],
     '.footer-brand': [22, 700, 26.4, -0.77],
     '.footer a': [16, 500, 22.4, 'normal'],
@@ -149,6 +152,7 @@ const TYPOGRAPHY = {
     '.product-areas strong': [16, 650, 24, -0.16],
     '.product-areas li span': [16, 400, 27.2, -0.16],
     '.button-primary': [16, 650, 22.4, 'normal'],
+    '.button-secondary': [16, 650, 22.4, 'normal'],
     '.external-mark': [18, 650, 18, 'normal'],
     '.footer-brand': [22, 700, 26.4, -0.77],
     '.footer a': [16, 500, 22.4, 'normal'],
@@ -284,26 +288,35 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
   expect(typography, `viewport ${key}`).toBeTruthy();
 
   for (const [selector, [size, weight, lineHeight, letterSpacing]] of Object.entries(typography)) {
-    const style = await page.locator(selector).first().evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { fontSize: s.fontSize, fontWeight: s.fontWeight, lineHeight: s.lineHeight, letterSpacing: s.letterSpacing };
-    });
-    near(style.fontSize, size, `${key} ${selector} font-size`);
-    expect.soft(Number(style.fontWeight), `${key} ${selector} font-weight ${style.fontWeight}`).toBe(weight);
-    near(style.lineHeight, lineHeight, `${key} ${selector} line-height`);
-    near(style.letterSpacing, letterSpacing, `${key} ${selector} letter-spacing`);
+    const matches = page.locator(selector);
+    const count = await matches.count();
+    expect.soft(count, `${key} ${selector} 요소 수`).toBeGreaterThan(0);
+    for (let index = 0; index < count; index += 1) {
+      const style = await matches.nth(index).evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { fontSize: s.fontSize, fontWeight: s.fontWeight, lineHeight: s.lineHeight, letterSpacing: s.letterSpacing };
+      });
+      const label = `${key} ${selector}[${index}]`;
+      near(style.fontSize, size, `${label} font-size`);
+      expect.soft(Number(style.fontWeight), `${label} font-weight ${style.fontWeight}`).toBe(weight);
+      near(style.lineHeight, lineHeight, `${label} line-height`);
+      near(style.letterSpacing, letterSpacing, `${label} letter-spacing`);
+    }
   }
 
-  // 색·모양 토큰(색 정확 일치). 요소가 없으면 null을 돌려 단언이 의미 있게 실패한다.
+  // 색·모양 토큰(색 정확 일치). 여러 요소가 맡은 역할은 일치하는 모든 요소를 검사한다.
+  // 정상 모션의 최종 색·테두리 값은 T010(b)에서 별도로 확인한다.
   const computed = await page.evaluate(() => {
     const prop = (selector, name, pseudo = null) => {
       const el = document.querySelector(selector);
       return el ? getComputedStyle(el, pseudo)[name] : null;
     };
+    const all = (selector, name, pseudo = null) => [...document.querySelectorAll(selector)].map((el) => getComputedStyle(el, pseudo)[name]);
     const num = (selector, name) => {
       const value = prop(selector, name);
       return value === null ? null : parseFloat(value);
     };
+    const numAll = (selector, name) => [...document.querySelectorAll(selector)].map((el) => parseFloat(getComputedStyle(el)[name]));
     const box = (selector) => {
       const el = document.querySelector(selector);
       return el ? el.getBoundingClientRect().toJSON() : null;
@@ -321,27 +334,34 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
       heroRole: prop('.hero-role', 'color'),
       intro: prop('.hero-intro', 'color'),
       introFirst: prop('.hero-intro p:first-child', 'color'),
-      panelBg: prop('.panel', 'backgroundColor'),
-      panelBorder: prop('.panel', 'borderTopColor'),
-      panelRadius: prop('.panel', 'borderTopLeftRadius'),
-      panelH2: prop('.panel h2', 'color'),
+      panelCount: document.querySelectorAll('.panel').length,
+      panelBgAll: all('.panel', 'backgroundColor'),
+      panelBorderAll: all('.panel', 'borderTopColor'),
+      panelRadiusAll: all('.panel', 'borderTopLeftRadius'),
+      panelPaddingAll: numAll('.panel', 'paddingTop'),
+      panelH2Count: document.querySelectorAll('.panel h2').length,
+      panelH2All: all('.panel h2', 'color'),
+      h2MarginAll: numAll('.panel h2', 'marginBottom'),
       lead: prop('.about-intro .lead', 'color'),
-      workflowH3: prop('.workflow h3', 'color'),
-      workflowMarker: prop('.workflow-list li', 'color', '::marker'),
-      workflowStep: prop('.workflow-list li', 'color'),
-      workflowDesc: prop('.workflow-list li > span:last-child', 'color'),
-      coreH3: prop('.core-areas h3', 'color'),
+      workflowCount: document.querySelectorAll('.workflow-list li').length,
+      workflowH3All: all('.workflow h3', 'color'),
+      workflowMarkerAll: all('.workflow-list li', 'color', '::marker'),
+      workflowStepAll: all('.workflow-list li', 'color'),
+      workflowDescAll: all('.workflow-list li > span:last-child', 'color'),
+      coreCount: document.querySelectorAll('.core-areas h3').length,
+      coreH3All: all('.core-areas h3', 'color'),
       primaryBg: prop('.button-primary', 'backgroundColor'),
       primaryColor: prop('.button-primary', 'color'),
       primaryRadius: prop('.button-primary', 'borderTopLeftRadius'),
       secondaryBg: prop('.button-secondary', 'backgroundColor'),
       secondaryColor: prop('.button-secondary', 'color'),
       secondaryBorder: prop('.button-secondary', 'borderTopColor'),
-      footerLink: prop('.footer a', 'color'),
+      secondaryRadius: prop('.button-secondary', 'borderTopLeftRadius'),
+      footerCount: document.querySelectorAll('.footer a').length,
+      footerLinkAll: all('.footer a', 'color'),
       footerBorder: prop('.footer', 'borderTopColor'),
       heroHeight: box('#top')?.height ?? null,
       shellWidth: box('.content')?.width ?? null,
-      panelPadding: num('.panel', 'paddingTop'),
       contentGap: num('.content', 'rowGap'),
       contentTop: num('.content', 'paddingTop'),
       contentBottom: num('.content', 'paddingBottom'),
@@ -349,7 +369,6 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
       aboutGap: num('.about-body', 'columnGap'),
       workflowTop: num('.workflow', 'paddingTop'),
       workflowLeft: num('.workflow', 'paddingLeft'),
-      h2Margin: num('.panel h2', 'marginBottom'),
       heroLinkGap: num('.hero-links', 'columnGap'),
       footerGap: num('.footer', 'rowGap'),
       fontFaces: [...document.styleSheets].flatMap((sheet) => {
@@ -358,29 +377,40 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
     };
   });
 
+  const allEqual = (values, expected, label) => {
+    expect.soft(values.length, `${label} 요소 수`).toBeGreaterThan(0);
+    values.forEach((value, i) => expect.soft(value, `${label}[${i}]`).toBe(expected));
+  };
+
   expect.soft(computed.bodyBg, '배경색').toBe(COLORS.background);
   expect.soft(computed.heroBg, 'Hero 대체 배경색').toBe(COLORS.background);
   expect.soft(computed.bodyColor, '본문색').toBe(COLORS.text);
   expect.soft(computed.heroRole, '역할 강조색').toBe(COLORS.accent);
   expect.soft(computed.intro, '소개 보조색').toBe(COLORS.muted);
   expect.soft(computed.introFirst, '소개 1 색').toBe(COLORS.text);
-  expect.soft(computed.panelBg, '패널 배경').toBe(COLORS.panel);
-  expect.soft(computed.panelBorder, '패널 테두리').toBe(COLORS.line);
-  expect.soft(computed.panelRadius, '패널 반경').toBe('20px');
-  expect.soft(computed.panelH2, 'h2 색').toBe(COLORS.text);
+  expect.soft(computed.panelCount, '패널 수').toBe(2);
+  allEqual(computed.panelBgAll, COLORS.panel, '패널 배경');
+  allEqual(computed.panelBorderAll, COLORS.line, '패널 테두리');
+  allEqual(computed.panelRadiusAll, '20px', '패널 반경');
+  expect.soft(computed.panelH2Count, '패널 h2 수').toBe(2);
+  allEqual(computed.panelH2All, COLORS.text, 'h2 색');
   expect.soft(computed.lead, 'About lead 색').toBe(COLORS.text);
-  expect.soft(computed.workflowH3, '흐름 h3 색').toBe(COLORS.accent);
-  expect.soft(computed.workflowMarker, '순서 번호 색').toBe(COLORS.accent);
-  expect.soft(computed.workflowStep, '단계 색').toBe(COLORS.text);
-  expect.soft(computed.workflowDesc, '단계 설명 색').toBe(COLORS.muted);
-  expect.soft(computed.coreH3, '핵심 h3 색').toBe(COLORS.accent);
+  expect.soft(computed.workflowCount, 'AI 흐름 단계 수').toBe(5);
+  allEqual(computed.workflowH3All, COLORS.accent, '흐름 h3 색');
+  allEqual(computed.workflowMarkerAll, COLORS.accent, '순서 번호 색');
+  allEqual(computed.workflowStepAll, COLORS.text, '단계 색');
+  allEqual(computed.workflowDescAll, COLORS.muted, '단계 설명 색');
+  expect.soft(computed.coreCount, '핵심 분야 수').toBe(3);
+  allEqual(computed.coreH3All, COLORS.accent, '핵심 h3 색');
   expect.soft(computed.primaryBg, 'Resume 배경').toBe(COLORS.accent);
   expect.soft(computed.primaryColor, 'Resume 글자색').toBe(COLORS.buttonInk);
-  expect.soft(computed.primaryRadius, '버튼 반경').toBe('10px');
+  expect.soft(computed.primaryRadius, 'Resume 버튼 반경').toBe('10px');
   expect.soft(computed.secondaryBg, 'GitHub 배경').toBe(COLORS.panelSolid);
   expect.soft(computed.secondaryColor, 'GitHub 글자색').toBe(COLORS.text);
   expect.soft(computed.secondaryBorder, 'GitHub 테두리').toBe(COLORS.controlBorder);
-  expect.soft(computed.footerLink, 'Footer 링크 색').toBe(COLORS.muted);
+  expect.soft(computed.secondaryRadius, 'GitHub 버튼 반경').toBe('10px');
+  expect.soft(computed.footerCount, 'Footer 링크 수').toBe(3);
+  allEqual(computed.footerLinkAll, COLORS.muted, 'Footer 링크 색');
   expect.soft(computed.footerBorder, 'Footer 테두리').toBe(COLORS.line);
 
   // 시스템 글꼴만: 첫 항목 system-ui, @font-face·글꼴 파일 요청 없음, 본문 16px 이상.
@@ -392,7 +422,7 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
   // 레이아웃 실측.
   near(computed.heroHeight, layout.heroHeight, `${key} Hero 높이`);
   near(computed.shellWidth, layout.shellWidth, `${key} shell 너비`);
-  near(computed.panelPadding, layout.panelPadding, `${key} 패널 padding`);
+  computed.panelPaddingAll.forEach((value, i) => near(value, layout.panelPadding, `${key} 패널[${i}] padding`));
   near(computed.contentGap, layout.contentGap, `${key} 내용 gap`);
   near(computed.contentTop, layout.contentTop, `${key} 내용 padding-top`);
   near(computed.contentBottom, layout.contentBottom, `${key} 내용 padding-bottom`);
@@ -401,7 +431,7 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
   near(computed.aboutGap, layout.aboutGap, `${key} About gap`);
   near(computed.workflowTop, layout.workflowTop, `${key} AI 흐름 padding-top`);
   near(computed.workflowLeft, layout.workflowLeft, `${key} AI 흐름 padding-left`);
-  near(computed.h2Margin, layout.h2Margin, `${key} h2 아래 간격`);
+  computed.h2MarginAll.forEach((value, i) => near(value, layout.h2Margin, `${key} h2[${i}] 아래 간격`));
   near(computed.heroLinkGap, layout.heroLinkGap, `${key} Hero 링크 gap`);
   near(computed.footerGap, layout.footerGap, `${key} Footer gap`);
 });
@@ -460,61 +490,81 @@ test('(e) 특성화: 일곱 조건에서 문서 가로 넘침이 0이다', async
 
 test('(f) 특성화: 금지 항목·주소 규칙을 지키고 외부 링크는 정확히 두 개다', async ({ page, request }) => {
   await page.goto('/');
-  const data = await page.evaluate(() => {
-    const accessible = (el) => (el.getAttribute('aria-label') || el.innerText || el.textContent || '').trim();
-    return {
-      bodyText: document.body.innerText,
-      title: document.title,
-      metas: [...document.querySelectorAll('meta[content]')].map((m) => m.getAttribute('content')),
-      addresses: [...document.querySelectorAll('[href], [src]')].map((el) => el.getAttribute('href') ?? el.getAttribute('src')),
-      linkNames: [...document.querySelectorAll('a')].map((a) => a.getAttribute('aria-label') || a.innerText || a.textContent || ''),
-      buttonNames: [...document.querySelectorAll('button')].map(accessible),
-      buttons: document.querySelectorAll('button').length,
-      externalLinks: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => /^https?:\/\//i.test(h)),
-      emptyLinks: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => !h || h === '#' || /^javascript:/i.test(h)),
-      disabled: document.querySelectorAll('[disabled], [aria-disabled="true"]').length,
-    };
-  });
+  // 실제 접근성 트리의 링크·버튼 이름을 읽는다(aria-label/innerText 대체가 아닌 계산된 이름).
+  const client = await page.context().newCDPSession(page);
+  const { nodes } = await client.send('Accessibility.getFullAXTree');
+  await client.detach();
+  const axInteractive = nodes
+    .filter((node) => !node.ignored && ['link', 'button'].includes(node.role?.value))
+    .map((node) => ({ role: node.role.value, name: (node.name?.value ?? '').trim() }));
+  const data = await page.evaluate(() => ({
+    bodyText: document.body.innerText,
+    title: document.title,
+    metas: [...document.querySelectorAll('meta[content]')].map((m) => m.getAttribute('content')),
+    anchors: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')),
+    assetRefs: [...document.querySelectorAll('link[href], img[src], script[src], source[src], video[src], audio[src], iframe[src], [srcset]')].map((el) => ({
+      tag: el.tagName,
+      attr: el.hasAttribute('href') ? 'href' : el.hasAttribute('src') ? 'src' : 'srcset',
+      value: el.getAttribute('href') ?? el.getAttribute('src') ?? el.getAttribute('srcset'),
+    })),
+    buttons: document.querySelectorAll('button').length,
+    disabled: document.querySelectorAll('[disabled], [aria-disabled="true"]').length,
+  }));
+  const linkNames = axInteractive.filter((item) => item.role === 'link').map((item) => item.name);
+  const buttonNames = axInteractive.filter((item) => item.role === 'button').map((item) => item.name);
   const forbidden = [/blog/i, /tools/i, /준비\s*중/, /coming\s*soon/i, /\bTBD\b/];
   for (const [label, text] of [
     ['본문', data.bodyText],
     ['title', data.title],
     ['meta', data.metas.join('\n')],
-    ['주소', data.addresses.join('\n')],
-    ['링크 이름', data.linkNames.join('\n')],
-    ['버튼 이름', data.buttonNames.join('\n')],
+    ['주소', [...data.anchors, ...data.assetRefs.map((item) => item.value)].join('\n')],
+    ['링크 이름', linkNames.join('\n')],
+    ['버튼 이름', buttonNames.join('\n')],
   ]) {
     for (const pattern of forbidden) {
       expect.soft(pattern.test(text), `${label}에 금지 표현 ${pattern}`).toBe(false);
     }
   }
 
-  const allowedAbsolute = new Set([
-    RESUME,
-    GITHUB,
-    'https://seoyoung-like.github.io/blueseo-homepage/',
-  ]);
+  const allowedAnchors = new Set(['#main', '#top', '#about', '#areas']);
+  const allowedAbsolute = new Set([RESUME, GITHUB, 'https://seoyoung-like.github.io/blueseo-homepage/']);
   const shareImage = /^https:\/\/seoyoung-like\.github\.io\/blueseo-homepage\/assets\/og-image\.[0-9a-f]{12}\.png$/;
-  for (const address of data.addresses) {
-    if (/^https?:\/\//i.test(address)) {
-      expect.soft(allowedAbsolute.has(address) || shareImage.test(address), `허용 밖 외부 주소 ${address}`).toBe(true);
-    } else if (address.startsWith('#')) {
-      expect.soft(['#top', '#about', '#areas', '#main'].includes(address), `허용 밖 앵커 ${address}`).toBe(true);
+  for (const anchor of data.anchors) {
+    if (/^https?:\/\//i.test(anchor)) {
+      expect.soft(allowedAbsolute.has(anchor), `허용 밖 외부 앵커 ${anchor}`).toBe(true);
     } else {
-      expect.soft(/^(?![a-z][a-z0-9+.-]*:|\/)/i.test(address), `상대 경로 자산 ${address}`).toBe(true);
+      expect.soft(allowedAnchors.has(anchor), `허용 밖 앵커 ${anchor}`).toBe(true);
     }
   }
-  expect.soft(data.externalLinks.sort(), '외부 a[href] 두 개').toEqual([RESUME, GITHUB].sort());
-  expect.soft(data.emptyLinks, '빈·#·javascript 링크').toEqual([]);
-  expect.soft(data.buttons === 0 || data.buttonNames.every((name) => name.length > 0), '내용 없는 버튼').toBe(true);
+  for (const item of data.assetRefs) {
+    expect.soft(item.value, `${item.tag} ${item.attr} 값 있음`).toBeTruthy();
+    if (/^https?:\/\//i.test(item.value)) {
+      expect.soft(allowedAbsolute.has(item.value) || shareImage.test(item.value), `허용 밖 외부 주소 ${item.value}`).toBe(true);
+    } else {
+      expect.soft(item.attr === 'srcset', `${item.tag} srcset 미사용`).toBe(false);
+      expect.soft(/^(?!\/\/|\.\.)[A-Za-z0-9._~\-/]+$/.test(item.value) && !item.value.startsWith('/') && !item.value.includes('..'), `상대 경로 자산 ${item.tag} ${item.value}`).toBe(true);
+      expect.soft(/\.(?:css|png|svg|webp|ico|js)$/.test(item.value), `자산 확장자 ${item.value}`).toBe(true);
+      expect.soft(/[?#]/.test(item.value), `자산 쿼리·해시 없음 ${item.value}`).toBe(false);
+    }
+  }
+  expect.soft(data.anchors.filter((href) => /^https?:\/\//i.test(href)).sort(), '외부 a[href] 두 개').toEqual([RESUME, GITHUB].sort());
+  expect.soft(data.anchors.length, '전체 앵커 수').toBe(6);
+  expect.soft(linkNames.slice().sort(), '접근성 트리 링크 이름 전체').toEqual(['About', 'Development Areas', 'GitHub (외부 사이트)', 'Resume (외부 사이트)', '맨 위', '본문으로 건너뛰기'].sort());
+  expect.soft(buttonNames, '접근성 트리 버튼 이름').toEqual([]);
+  expect.soft(data.buttons === 0 || buttonNames.every((name) => name.length > 0), '내용 없는 버튼').toBe(true);
   expect.soft(data.disabled, '비활성 CTA').toBe(0);
 
-  // HTML 원문의 주소도 같은 규칙을 지킨다(href/src 외 content의 URL 포함).
+  // HTML 원문의 href/src/content 주소도 같은 규칙과 위험 스킴 금지를 지킨다.
   const html = await (await request.get('/')).text();
-  for (const match of html.matchAll(/\b(?:href|src|content)="([^"]*)"/g)) {
-    const value = match[1];
-    if (!/^https?:\/\//i.test(value)) continue;
-    expect.soft(allowedAbsolute.has(value) || shareImage.test(value), `원문 주소 ${value}`).toBe(true);
+  for (const match of html.matchAll(/\b(href|src|srcset|content)="([^"]*)"/g)) {
+    const [, attr, value] = match;
+    expect.soft(/(?:^|\s)(?:javascript|data|vbscript|file):/i.test(value), `${attr} 위험 스킴 ${value}`).toBe(false);
+    if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.includes('://')) {
+      expect.soft(
+        /^https:\/\//i.test(value) && (allowedAbsolute.has(value) || shareImage.test(value)),
+        `원문 ${attr} 주소 ${value}`,
+      ).toBe(true);
+    }
   }
 });
 
@@ -546,10 +596,15 @@ test('(g) 특성화: 구조·순서·제목 계층과 lang="en" 범위가 계약
       navNames: [...document.querySelectorAll('nav')].map((n) => n.getAttribute('aria-label')),
       langEn,
       koreanWithEn,
+      h1Lang: document.querySelector('h1').getAttribute('lang'),
+      roleLang: document.querySelector('.hero-role').getAttribute('lang'),
+      aboutH2Lang: document.querySelector('#about h2').getAttribute('lang'),
+      areasH2Lang: document.querySelector('#areas h2').getAttribute('lang'),
       coreH3Lang: [...document.querySelectorAll('.core-areas h3')].map((h) => h.getAttribute('lang')),
       heroLinkLang: [...document.querySelectorAll('nav[aria-label="공개 링크"] a span[lang="en"]')].map((s) => s.textContent.trim()),
       footerBrandLang: document.querySelector('.footer-brand').getAttribute('lang'),
       footerAboutLang: [...document.querySelectorAll('footer a')].map((a) => [a.getAttribute('href'), a.getAttribute('lang')]),
+      langEnCount: document.querySelectorAll('[lang="en"]').length,
     };
   });
 
@@ -565,10 +620,15 @@ test('(g) 특성화: 구조·순서·제목 계층과 lang="en" 범위가 계약
   expect.soft(structure.navNames.sort(), 'nav 이름 2개').toEqual(['공개 링크', '페이지 탐색'].sort());
 
   // 따로 선 영문 표기(브랜드명·역할·h2·핵심 h3·영문 링크 이름·Footer 브랜드)에만 lang="en".
+  expect.soft(structure.h1Lang, 'h1 lang=en').toBe('en');
+  expect.soft(structure.roleLang, '역할 lang=en').toBe('en');
+  expect.soft(structure.aboutH2Lang, 'About h2 lang=en').toBe('en');
+  expect.soft(structure.areasH2Lang, 'Development Areas h2 lang=en').toBe('en');
   expect.soft(structure.coreH3Lang, '핵심 분야 h3 lang=en').toEqual(['en', 'en', 'en']);
   expect.soft(structure.heroLinkLang, 'Hero 영문 링크 이름 lang=en').toEqual(['Resume', 'GitHub']);
   expect.soft(structure.footerBrandLang, 'Footer 브랜드 lang=en').toBe('en');
   expect.soft(structure.footerAboutLang, 'Footer 링크 lang').toEqual([['#top', null], ['#about', 'en'], ['#areas', 'en']]);
+  expect.soft(structure.langEnCount, 'lang=en 요소 수').toBe(12);
   expect.soft(structure.koreanWithEn, '한국어 문장 요소에 lang=en 없음').toEqual([]);
   for (const text of structure.langEn) {
     expect.soft(/[\uac00-\ud7a3]/.test(text), `lang=en 요소에 한글 없음: ${text}`).toBe(false);

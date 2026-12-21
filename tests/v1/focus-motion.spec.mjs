@@ -48,6 +48,23 @@ const focused = (page) =>
     };
   });
 
+// V2 CSS는 기본 모션에서 부드러운 스크롤을 켠다(design.md). Tab으로 포커스가 옮겨간 뒤 스크롤과
+// 포커스 요소 경계가 두 번 연속 같아질 때까지 기다린 다음 측정한다. 판정·임계값은 그대로다.
+async function waitFocusSettled(page) {
+  let last = null;
+  for (let i = 0; i < 60; i += 1) {
+    const state = await page.evaluate(() => {
+      const element = document.activeElement;
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      return { href: element.getAttribute('href'), left, top, right, bottom, y: window.scrollY };
+    });
+    if (last && ['href', 'left', 'top', 'right', 'bottom', 'y'].every((key) => last[key] === state[key])) return state;
+    last = state;
+    await page.waitForTimeout(80);
+  }
+  return last;
+}
+
 // 링크 주변의 선언 배경: Hero 대체색과, 본문 배경에 겹친 반투명 패널색.
 const surfaces = async (page) => {
   const css = await page.evaluate(() => ({
@@ -68,6 +85,8 @@ const surfaces = async (page) => {
 // 계산 스타일이 맞아도 다른 요소에 덮이거나 잘리면 사용자에게는 보이지 않으므로 여기서 0이 된다.
 async function paintedRing(page) {
   const shotWith = async (color) => {
+    // 스크린샷 샘플 사이에도 포커스·스크롤이 움직이지 않은 상태에서 찍는다.
+    await waitFocusSettled(page);
     const tag = await page.addStyleTag({ content: `:focus-visible { outline-color: ${color} !important; }` });
     const png = (await page.screenshot({ scale: 'css', animations: 'disabled' })).toString('base64');
     await tag.evaluate((node) => node.remove());
@@ -107,6 +126,7 @@ test('(a) 키보드 순서의 모든 링크에 2px 이상의 실선 포커스가
 
   for (const expected of TAB_ORDER) {
     await page.keyboard.press('Tab');
+    await waitFocusSettled(page);
     const link = await focused(page);
     expect(link.href, 'Tab 순서').toBe(expected);
     expect.soft(link.focusVisible, `${link.name} :focus-visible`).toBe(true);

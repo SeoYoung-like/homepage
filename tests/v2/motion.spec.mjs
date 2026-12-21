@@ -60,6 +60,64 @@ const instantScroll = async (page, top) => {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 };
 
+const settleScroll = async (page) => {
+  let last = null;
+  let stable = 0;
+  for (let i = 0; i < 60; i += 1) {
+    const y = await page.evaluate(() => Math.round(window.scrollY));
+    if (last !== null && y === last) {
+      stable += 1;
+      if (stable >= 2) return y;
+    } else {
+      stable = 0;
+      last = y;
+    }
+    await page.waitForTimeout(80);
+  }
+  return last;
+};
+
+const headingInViewport = (page, targetId) =>
+  page.evaluate((id) => {
+    const heading = id === 'top' ? document.querySelector('h1') : document.querySelector(`#${id} h2`);
+    const rect = heading.getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= window.innerHeight && rect.height > 0;
+  }, targetId);
+
+// 대상 section의 :focus-visible 아웃라인과 실제 배경(패널은 본문 배경 위 합성) 대비를 잰다.
+const sectionFocusState = (page, targetId) =>
+  page.evaluate((id) => {
+    const el = document.querySelector(`#${id}`);
+    const style = getComputedStyle(el);
+    const outline = style.outlineColor.match(/[\d.]+/g).map(Number);
+    const bodyBg = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number);
+    const ownBg = style.backgroundColor.match(/[\d.]+/g).map(Number);
+    const alpha = ownBg[3] ?? 1;
+    return {
+      active: document.activeElement.id,
+      focusVisible: el.matches(':focus-visible'),
+      outlineStyle: style.outlineStyle,
+      outlineWidth: parseFloat(style.outlineWidth),
+      outlineColor: outline.slice(0, 3),
+      outlineAlpha: outline[3] ?? 1,
+      surface: [0, 1, 2].map((i) => alpha * ownBg[i] + (1 - alpha) * bodyBg[i]),
+    };
+  }, targetId);
+
+const expectSectionFocus = async (page, targetId, hash) => {
+  const state = await sectionFocusState(page, targetId);
+  expect.soft(state.active, `${hash} section 포커스`).toBe(targetId);
+  expect.soft(state.focusVisible, `${hash} section :focus-visible`).toBe(true);
+  expect.soft(state.outlineStyle, `${hash} section outline-style`).toBe('solid');
+  expect.soft(state.outlineWidth, `${hash} section outline-width`).toBeGreaterThanOrEqual(2);
+  expect.soft(state.outlineAlpha, `${hash} section outline 불투명`).toBe(1);
+  const ratio = contrastRatio(
+    { r: state.outlineColor[0], g: state.outlineColor[1], b: state.outlineColor[2] },
+    { r: state.surface[0], g: state.surface[1], b: state.surface[2] },
+  );
+  expect.soft(ratio, `${hash} section outline 대비 ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+};
+
 test('(a) 기본 모션에서 전환 대상의 스크롤 지점별 계산 색상이 인계표와 같고 선언이 조건 안에만 있다', async ({ page, request, baseURL }) => {
   await page.goto('/');
   const support = await page.evaluate(() => ({
@@ -67,9 +125,8 @@ test('(a) 기본 모션에서 전환 대상의 스크롤 지점별 계산 색상
     range: CSS.supports('animation-range: entry 0% entry 35%'),
     noPreference: matchMedia('(prefers-reduced-motion: no-preference)').matches,
   }));
-  expect.soft(support.timeline, 'animation-timeline: view() 지원').toBe(true);
-  expect.soft(support.range, 'animation-range: entry 0% entry 35% 지원').toBe(true);
   expect.soft(support.noPreference, '기본 모션 no-preference').toBe(true);
+  const supported = support.timeline && support.range;
 
   // CSS 원문: 전환 선언은 @media (prefers-reduced-motion: no-preference) 안의 @supports에만 있다.
   const href = await page.locator('link[rel="stylesheet"]').getAttribute('href');
@@ -88,6 +145,11 @@ test('(a) 기본 모션에서 전환 대상의 스크롤 지점별 계산 색상
       expect.soft(supports.body, 'animation-range').toContain('animation-range: entry 0% entry 35%');
       expect.soft(supports.body, '.panel 전환').toMatch(/\.panel\s*\{[^}]*animation:\s*enter-panel/);
       expect.soft(supports.body, '.footer 전환').toMatch(/\.footer\s*\{[^}]*animation:\s*enter-footer/);
+      // no-preference 안이라도 @supports 밖에는 전환 선언이 없어야 한다.
+      const mediaWithoutSupports = media.body.slice(0, supports.start) + media.body.slice(supports.end);
+      expect.soft(mediaWithoutSupports, 'no-preference 안 @supports 밖 animation-timeline').not.toContain('animation-timeline');
+      expect.soft(mediaWithoutSupports, 'no-preference 안 @supports 밖 enter-* keyframes').not.toContain('@keyframes enter-');
+      expect.soft(mediaWithoutSupports, 'no-preference 안 @supports 밖 animation 선언').not.toMatch(/animation:\s*enter-/);
     }
     expect.soft(media.body, '부드러운 스크롤은 no-preference 안에만').toContain('scroll-behavior: smooth');
     const outside = (css.slice(0, media.start) + css.slice(media.end));
@@ -101,6 +163,14 @@ test('(a) 기본 모션에서 전환 대상의 스크롤 지점별 계산 색상
     { name: '#areas', selector: '#areas', background: true },
     { name: 'footer', selector: 'footer', background: false },
   ];
+
+  // 미지원 엔진: 전환은 진보적 향상이므로 미지원 자체를 실패로 세지 않고 기본(최종) 상태만 확인한다.
+  if (!supported) {
+    console.log('(a) view() 타임라인 미지원 엔진: 전환 없이 최종 상태 대체 확인');
+    for (const target of targets) await expectFinalAndStill(page, target.selector);
+    return;
+  }
+
   for (const target of targets) {
     await instantScroll(page, 0);
     const metrics = await page.evaluate((selector) => {
@@ -204,15 +274,26 @@ test('(b) 각 영역은 중앙 또는 도달 가능한 최대 위치에서 최�
 test('(c) Hero 두 링크 경계 상자는 스크롤 전환 뒤에도 같고 layout-shift 누적이 0.01 이하이다', async ({ page }) => {
   await page.addInitScript(() => {
     window.__layoutShifts = [];
+    window.__layoutShiftObserver = { supported: false, observed: false, error: null };
     try {
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) window.__layoutShifts.push(entry.value);
-      }).observe({ type: 'layout-shift', buffered: true });
-    } catch {
-      // layout-shift 미지원 환경은 빈 배열로 남는다.
+      window.__layoutShiftObserver.supported = PerformanceObserver.supportedEntryTypes.includes('layout-shift');
+      if (window.__layoutShiftObserver.supported) {
+        const observer = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) window.__layoutShifts.push(entry.value);
+        });
+        observer.observe({ type: 'layout-shift', buffered: true });
+        window.__layoutShiftObserver.observed = true;
+      }
+    } catch (error) {
+      window.__layoutShiftObserver.error = String(error);
     }
   });
   await page.goto('/');
+  const observer = await page.evaluate(() => window.__layoutShiftObserver);
+  console.log(`(c) layout-shift observer supported=${observer.supported} observed=${observer.observed} error=${observer.error}`);
+  expect.soft(observer.supported, 'layout-shift PerformanceObserver 지원').toBe(true);
+  expect.soft(observer.observed, 'layout-shift observer 등록').toBe(true);
+  expect.soft(observer.error, 'layout-shift observer 오류').toBeNull();
   const measure = () =>
     page.evaluate((urls) =>
       urls.map((url) => {
@@ -263,6 +344,23 @@ test('(d) 특성화: JavaScript 비활성에서도 모든 영역 문구가 보�
   for (const selector of ['#about', '#areas', 'footer']) {
     await expectFinalAndStill(page, selector);
   }
+  // 모든 문구 요소(직접 텍스트를 가진 하위 요소 전체)가 실제로 보이는지 확인한다.
+  const visibility = await page.evaluate(() => {
+    const elements = [...document.body.querySelectorAll('*')];
+    const withText = elements.filter((el) => [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== ''));
+    const hidden = [];
+    for (const el of withText) {
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      if (style.display === 'none' || style.visibility !== 'visible' || style.opacity !== '1' || rect.width <= 0 || rect.height <= 0) {
+        hidden.push({ tag: el.tagName, text: el.textContent.trim().slice(0, 30), display: style.display, visibility: style.visibility, opacity: style.opacity, width: rect.width, height: rect.height });
+      }
+    }
+    return { count: withText.length, hidden };
+  });
+  console.log(`(d) noJS 텍스트 요소 ${visibility.count}개, 숨김 ${visibility.hidden.length}`);
+  expect.soft(visibility.count, 'noJS 텍스트 요소 수').toBeGreaterThan(10);
+  expect.soft(visibility.hidden, 'noJS 숨겨진 문구 요소').toEqual([]);
 
   // Hero 링크: 같은 탭에서 외부 목적지로 이동한다(스텁).
   const visited = [];
@@ -270,23 +368,23 @@ test('(d) 특성화: JavaScript 비활성에서도 모든 영역 문구가 보�
     if (route.request().isNavigationRequest()) visited.push(route.request().url());
     return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>stub</title>' });
   });
-  for (const [url, label] of [[RESUME, 'Resume'], [GITHUB, 'GitHub']]) {
+  for (const url of [RESUME, GITHUB]) {
     await page.goto('/');
     await page.locator(`${HERO} a[href="${url}"]`).click();
     await expect(page).toHaveURL(url);
-    expect(label).toBeTruthy();
   }
   expect(visited).toEqual([RESUME, GITHUB]);
   expect(context.pages()).toHaveLength(1);
 
-  // Footer 링크: 앵커로 이동한다.
-  await page.goto('/');
-  await page.locator('footer a[href="#about"]').click();
-  await expect(page).toHaveURL(/#about$/);
-  await expect.poll(() => page.evaluate(() => {
-    const rect = document.querySelector('#about h2').getBoundingClientRect();
-    return rect.top >= 0 && rect.bottom <= window.innerHeight;
-  })).toBe(true);
+  // Footer 링크 세 앵커 모두 JavaScript 없이 이동하고 대상 section에 포커스·제목이 화면 안에 보인다.
+  for (const hash of ['#top', '#about', '#areas']) {
+    await page.goto('/');
+    await page.locator(`footer a[href="${hash}"]`).click();
+    await expect(page).toHaveURL(new RegExp(`${hash}$`));
+    const targetId = hash.slice(1);
+    await expect.poll(() => page.evaluate(() => document.activeElement.id), { message: `${hash} noJS section 포커스` }).toBe(targetId);
+    await expect.poll(() => headingInViewport(page, targetId), { message: `${hash} noJS 제목 화면 안` }).toBe(true);
+  }
   await context.close();
 });
 
@@ -376,6 +474,15 @@ test('(f) 특성화: 배경 요청 실패에도 대체 배경색 위 대비와 �
 });
 
 test('(g) Footer 링크 Tab→Enter 뒤 대상 제목이 화면 안에 보이고 section이 포커스된다', async ({ page }) => {
+  // 정착된 Tab→Enter 경우: 기본 모션·기본 부드러운 스크롤에서 포커스 스크롤이 끝난 뒤 Enter를 누른다.
+  await page.goto('/');
+  const motion = await page.evaluate(() => ({
+    noPreference: matchMedia('(prefers-reduced-motion: no-preference)').matches,
+    scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+  }));
+  expect.soft(motion.noPreference, '기본 모션 no-preference').toBe(true);
+  expect.soft(motion.scrollBehavior, '기본 모션 부드러운 스크롤').toBe('smooth');
+
   for (const hash of ['#top', '#about', '#areas']) {
     await page.goto('/');
     const link = page.locator(`footer a[href="${hash}"]`);
@@ -388,28 +495,62 @@ test('(g) Footer 링크 Tab→Enter 뒤 대상 제목이 화면 안에 보이고
       }
     }
     expect(reached, `${hash} Footer 링크 Tab 도달`).toBe(true);
-    // Tab 포커스 이동의 부드러운 스크롤이 끝난 뒤 Enter를 누른다(진행 중 스크롤이 앵커 이동을 덮지 않게).
-    let last = -1;
-    for (let i = 0; i < 30; i += 1) {
-      const y = await page.evaluate(() => window.scrollY);
-      if (y === last) break;
-      last = y;
-      await page.waitForTimeout(120);
-    }
+    await settleScroll(page);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`${hash}$`));
     const targetId = hash.slice(1);
-    await expect.poll(() => page.evaluate(() => document.activeElement.id), { message: `${hash} section 포커스` }).toBe(targetId);
-    await expect
-      .poll(
-        () =>
-          page.evaluate((id) => {
-            const heading = id === 'top' ? document.querySelector('h1') : document.querySelector(`#${id} h2`);
-            const rect = heading.getBoundingClientRect();
-            return rect.top >= 0 && rect.bottom <= window.innerHeight && rect.height > 0;
-          }, targetId),
-        { message: `${hash} 제목 화면 안` },
-      )
-      .toBe(true);
+    // 스크롤이 정착되는 동안에도 포커스가 대상 section에 유지되어야 한다.
+    const focusSamples = [];
+    for (let i = 0; i < 60; i += 1) {
+      const sample = await page.evaluate(() => ({ active: document.activeElement.id, y: Math.round(window.scrollY) }));
+      focusSamples.push(sample);
+      const visible = await headingInViewport(page, targetId);
+      const tail = focusSamples.slice(-3);
+      if (visible && tail.length >= 3 && tail.every((s) => s.y === sample.y)) break;
+      await page.waitForTimeout(80);
+    }
+    expect.soft(focusSamples.every((s) => s.active === targetId), `${hash} 정착 중 section 포커스 유지`).toBe(true);
+    await expect.poll(() => headingInViewport(page, targetId), { message: `${hash} 제목 화면 안` }).toBe(true);
+    await expectSectionFocus(page, targetId, hash);
+  }
+});
+
+test('(i) 특성화: view() 타임라인을 지원하지 않는 기능 쿼리 모형에서도 기본(최종) 상태가 보인다', async ({ page }) => {
+  // 실제 미지원 엔진 확인은 T016(h) 몫이고, 여기서는 @supports 블록만 제거해 제공하는 통제 모형으로 최종 상태를 확인한다.
+  await page.route('**/site.*.css', async (route) => {
+    const response = await route.fetch();
+    const css = await response.text();
+    const start = css.indexOf('@supports (animation-timeline: view())');
+    expect(start, '모형: @supports 블록 시작').toBeGreaterThanOrEqual(0);
+    const open = css.indexOf('{', start);
+    let depth = 0;
+    let end = -1;
+    for (let i = open; i < css.length; i += 1) {
+      if (css[i] === '{') depth += 1;
+      else if (css[i] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          end = i + 1;
+          break;
+        }
+      }
+    }
+    expect(end, '모형: @supports 블록 끝').toBeGreaterThan(open);
+    const modeled = css.slice(0, start) + css.slice(end);
+    expect(modeled, '모형 CSS에 animation-timeline 없음').not.toContain('animation-timeline');
+    const { 'content-length': _ignored, ...headers } = response.headers();
+    await route.fulfill({ response, body: modeled, headers: { ...headers, 'content-type': 'text/css; charset=utf-8' } });
+  });
+  await page.goto('/');
+  const state = await page.evaluate(() => ({
+    noPreference: matchMedia('(prefers-reduced-motion: no-preference)').matches,
+    scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+    panelAnimation: getComputedStyle(document.querySelector('#about')).animationName,
+  }));
+  console.log(`(i) 모형 no-preference=${state.noPreference} scroll-behavior=${state.scrollBehavior} animation-name=${state.panelAnimation}`);
+  expect.soft(state.noPreference, '모형 기본 모션').toBe(true);
+  expect.soft(state.panelAnimation, '모형 패널 animation-name').toBe('none');
+  for (const selector of ['#about', '#areas', 'footer']) {
+    await expectFinalAndStill(page, selector);
   }
 });

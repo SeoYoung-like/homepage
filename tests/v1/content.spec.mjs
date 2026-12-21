@@ -12,6 +12,17 @@ async function tabTo(page, link) {
   throw new Error('Tab 10번 안에 링크에 닿지 못함');
 }
 
+async function waitScrollSettled(page) {
+  let last = null;
+  for (let i = 0; i < 60; i += 1) {
+    const y = await page.evaluate(() => window.scrollY);
+    if (last !== null && y === last) return y;
+    last = y;
+    await page.waitForTimeout(80);
+  }
+  return last;
+}
+
 // 영역 윗변이 화면 윗변에 닿거나, 문서 끝이라 더 못 내려가면 화면 안에 보여야 도착이다.
 const arrival = (page, selector) =>
   page.evaluate((target) => {
@@ -80,12 +91,16 @@ test('(c) Footer에 브랜드와 탐색 링크가 있고 키보드로 누르면 
   for (const hash of FOOTER_LINKS) {
     await page.goto('/');
     await tabTo(page, footer.locator(`a[href="${hash}"]`));
+    // 기본 모션의 부드러운 스크롤로 Footer 링크까지 실제로 내려가는지 도착을 폴링한 뒤 안정될 때까지 기다린다.
+    await expect.poll(() => page.evaluate(() => scrollY), { message: `${hash} Footer 포커스 스크롤` }).toBeGreaterThan(0);
+    await waitScrollSettled(page);
     if (hash === '#top') {
       // Footer에 포커스가 간 아래쪽에서 맨 위로 돌아와야 한다.
       expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
     } else {
-      // Tab이 이미 문서 끝까지 내렸을 수 있으므로, 되돌린 뒤 Enter가 움직였는지 본다.
-      await page.evaluate(() => window.scrollTo(0, 0));
+      // Tab이 이미 문서 끝까지 내렸을 수 있으므로, 테스트 준비용 즉시 스크롤로 되돌린 뒤 Enter가 움직였는지 본다.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await expect.poll(() => page.evaluate(() => scrollY), { message: `${hash} 준비 스크롤` }).toBe(0);
     }
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`${hash}$`));

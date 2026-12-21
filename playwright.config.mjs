@@ -11,15 +11,13 @@ const viewports = [
 ];
 
 // 엔진(Playwright Chromium·설치 Chrome)을 프로젝트로 구분해 엔진·화면별 통과 수를 남긴다.
-// --disable-smooth-scrolling: V2 CSS의 부드러운 스크롤은 유지하되, 기존 V1 검사가 스크롤 완료를 즉시 단언하므로
-//   테스트 브라우저에서 스크롤 애니메이션만 끈다(계산 스타일 scroll-behavior 값과 CSS 원문은 그대로다).
+// 기본 모션·부드러운 스크롤은 표준 브라우저 그대로 실행한다(스크롤 동작을 끄는 실행 인자 없음).
 const projects = [
   ...viewports.map(({ name, width, height }) => ({
     name: `chromium-${name}`,
     use: {
       browserName: 'chromium',
       viewport: { width, height },
-      launchOptions: { args: ['--disable-smooth-scrolling'] },
     },
   })),
   ...viewports.map(({ name, width, height }) => ({
@@ -29,8 +27,8 @@ const projects = [
       channel: 'chrome',
       viewport: { width, height },
       // 설치 Chrome의 GPU 래스터는 스크린샷 사이에 배경 타일을 늦게 다시 그려 픽셀 검사가 흔들린다.
-      // 소프트웨어 래스터로 고정해 같은 픽셀 판정을 재현한다.
-      launchOptions: { args: ['--disable-gpu-rasterization', '--disable-smooth-scrolling'] },
+      // 소프트웨어 래스터로 고정해 같은 픽셀 판정을 재현한다(스크롤 동작과 무관, Chrome 스크린샷 비교 전용).
+      launchOptions: { args: ['--disable-gpu-rasterization'] },
     },
   })),
 ];
