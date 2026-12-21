@@ -3,8 +3,34 @@ import { defineConfig } from '@playwright/test';
 const port = 4173;
 const baseURL = `http://127.0.0.1:${port}`;
 
+const viewports = [
+  { name: '1280x720', width: 1280, height: 720 },
+  { name: '1440x900', width: 1440, height: 900 },
+  { name: '360x740', width: 360, height: 740 },
+  { name: '390x844', width: 390, height: 844 },
+];
+
+// 엔진(Playwright Chromium·설치 Chrome)을 프로젝트로 구분해 엔진·화면별 통과 수를 남긴다.
+const projects = [
+  ...viewports.map(({ name, width, height }) => ({
+    name: `chromium-${name}`,
+    use: { browserName: 'chromium', viewport: { width, height } },
+  })),
+  ...viewports.map(({ name, width, height }) => ({
+    name: `chrome-${name}`,
+    use: {
+      browserName: 'chromium',
+      channel: 'chrome',
+      viewport: { width, height },
+      // 설치 Chrome의 GPU 래스터는 스크린샷 사이에 배경 타일을 늦게 다시 그려 픽셀 검사가 흔들린다.
+      // 소프트웨어 래스터로 고정해 같은 픽셀 판정을 재현한다.
+      launchOptions: { args: ['--disable-gpu-rasterization'] },
+    },
+  })),
+];
+
 export default defineConfig({
-  testDir: './tests/v1',
+  testDir: './tests',
   forbidOnly: true,
   retries: 0,
   reporter: 'list',
@@ -12,12 +38,7 @@ export default defineConfig({
     baseURL,
     trace: 'retain-on-failure',
   },
-  projects: [
-    { name: 'desktop-1280x720', use: { viewport: { width: 1280, height: 720 } } },
-    { name: 'desktop-1440x900', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'mobile-360x740', use: { viewport: { width: 360, height: 740 } } },
-    { name: 'mobile-390x844', use: { viewport: { width: 390, height: 844 } } },
-  ],
+  projects,
   webServer: {
     command: `python -m http.server ${port} --bind 127.0.0.1 --directory docs`,
     url: baseURL,
