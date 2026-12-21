@@ -201,8 +201,10 @@ test('(d) 정상 로딩은 콘솔 오류·4xx·외부 요청이 없고 자산 �
 
   const html = await (await page.request.get('/')).text();
   const css = await (await page.request.get(new URL(stylesheetHref(html), `${baseURL}/`).href)).text();
+  // FR-010의 절대 canonical 주소는 자산이 아니므로 자산 수집에서만 뺀다. 실제 자산의 상대 경로·외부 요청 금지는 유지한다.
+  const assetHtml = html.replace(/<link\b[^>]*\brel="canonical"[^>]*>/gi, '');
   const assets = [
-    ...[...html.matchAll(/<(?:link|img|script|source|video|audio|iframe)\b[^>]*?\b(?:href|src)="([^"]*)"/g)].map((m) => m[1]),
+    ...[...assetHtml.matchAll(/<(?:link|img|script|source|video|audio|iframe)\b[^>]*?\b(?:href|src)="([^"]*)"/g)].map((m) => m[1]),
     ...[...css.matchAll(/url\(\s*["']?([^"')]+)/g)].map((m) => m[1]),
   ];
   expect(assets, '원문의 내부 자산').toEqual(expect.arrayContaining(['./brand.png', './assets/hero-optics.svg']));
