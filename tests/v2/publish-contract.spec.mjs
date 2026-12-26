@@ -8,32 +8,19 @@ import { test, expect } from '@playwright/test';
 
 // 게시 계약 보호 검사(FR-014·FR-015, US6-1 일부). 011cf42에서 이미 지켜진 계약의 회귀 보호다.
 // 지문·blob 비교에는 Git이 게시하는 바이트(LF)가 필요하므로 docs/를 그 바이트로 바꿔 하위 경로에 띄운다.
-// 이전 판본 문서는 Git 객체에서 읽어 문서 응답만 바꾼다(고정 자료 파일을 추가하지 않는다).
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DOCS = resolve(ROOT, 'docs');
 const BASE_PATH = '/homepage/';
 const V1_COMMIT = '011cf42dbdd7093c919c7f35558768ca42115445';
-const PUBLIC_BASELINE = 'e045c87589e8419e69066fbbae8817148c01094f';
-const V1_INDEX_BLOB = '993ac0f533f783d90a4ce1e6115abba1cdd22f1d';
 const ORIGINAL_WEBP_PREFIX = '7315b6be';
 
-// V1 게시 6경로(진입점 index.html 제외)와 011cf42 blob.
+// V1부터 그대로 쓰는 2경로와 011cf42 blob.
 const V1_PATHS = {
   'docs/.nojekyll': 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391',
   'docs/brand.png': 'ea23cc557769e887648d28d6378374007895b4a4',
-  'docs/site.css': 'af489c3ac717f0706620a2deaabc954980229d9a',
-  'docs/broadcast-controls.webp': '50b6091d3d2121ec2c3976243328f4d7c58f4ecd',
-  'docs/site.f641f8f41f65.css': '676b71b3cec518f4690ef8c3c40d406277e7815b',
-  'docs/assets/hero-optics.svg': 'bfb9af02b06d7dc963ca378f290e0887253c2378',
 };
-const V1_ASSET_PATHS = new Set([
-  'brand.png',
-  'site.css',
-  'broadcast-controls.webp',
-  'site.f641f8f41f65.css',
-  'assets/hero-optics.svg',
-]);
+const V1_ASSET_PATHS = new Set(['brand.png']);
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT });
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -79,7 +66,7 @@ test.beforeAll(async () => {
 
 test.afterAll(() => new Promise((done) => server.close(done)));
 
-test('(a) V1 6경로는 011cf42 Git blob과 같은 바이트로 게시된다', async () => {
+test('(a) V1 2경로는 011cf42 Git blob과 같은 바이트로 게시된다', async () => {
   for (const [path, expected] of Object.entries(V1_PATHS)) {
     const committed = git('rev-parse', `HEAD:${path}`).toString().trim();
     expect.soft(committed, `${path} 커밋 blob`).toBe(expected);
@@ -120,74 +107,6 @@ test('(b) 현재 커밋 docs 트리는 허용된 게시 경로만 담고 기획�
     expect.soft(files.some(({ name }) => name === `docs/${required}`), `docs/${required} 존재`).toBe(true);
   }
   expect(files.some(({ name }) => name === 'docs/index.html'), 'docs/index.html 존재').toBe(true);
-});
-
-test('(c) 판본 모의: 이전 문서도 현재 트리에서 자기 자산·스타일을 받는다', async ({ page }) => {
-  const cases = [
-    {
-      label: '공개 기준(e045c87)',
-      html: git('cat-file', 'blob', `${PUBLIC_BASELINE}:docs/index.html`),
-      stylesheet: 'site.css',
-      checkImage: async () => {
-        const shown = await page.evaluate(async () => {
-          const image = document.querySelector('img.hero-image');
-          if (!image) return null;
-          await image.decode().catch(() => {});
-          const { width, height } = image.getBoundingClientRect();
-          return { natural: image.naturalWidth, width, height };
-        });
-        expect(shown, '공개 기준 문서의 이미지 요소').not.toBeNull();
-        expect.soft(shown.natural, '공개 기준 문서 이미지 디코딩').toBeGreaterThan(0);
-        expect.soft(shown.width, '공개 기준 문서 이미지 폭').toBeGreaterThan(0);
-        expect.soft(shown.height, '공개 기준 문서 이미지 높이').toBeGreaterThan(0);
-      },
-    },
-    {
-      label: 'V1(011cf42)',
-      html: git('cat-file', 'blob', `${V1_INDEX_BLOB}`),
-      stylesheet: 'site.f641f8f41f65.css',
-      checkImage: async (responses) => {
-        await expect(page.locator('#top')).toHaveCSS('background-image', /assets\/hero-optics\.svg/);
-        // 브라우저가 실제로 배경 SVG를 요청해 200으로 받았는지 확인한다.
-        const browserRequests = responses.filter((item) => item.path === 'assets/hero-optics.svg');
-        expect.soft(browserRequests.length, 'V1 브라우저 배경 요청 수').toBeGreaterThan(0);
-        expect.soft(browserRequests.every((item) => item.status === 200), 'V1 브라우저 배경 응답 200').toBe(true);
-        const background = await page.request.get(`${siteURL}assets/hero-optics.svg`);
-        expect.soft(background.status(), 'V1 배경 이미지 응답').toBe(200);
-        const expectedSvg = await published(resolve(DOCS, 'assets/hero-optics.svg'));
-        expect.soft(sha256(await background.body()), 'V1 배경 게시 바이트 SHA-256').toBe(sha256(expectedSvg));
-      },
-    },
-  ];
-
-  for (const item of cases) {
-    const failed = [];
-    const responses = [];
-    page.removeAllListeners('response');
-    page.on('response', (response) => {
-      if (response.url().startsWith(siteURL)) {
-        const path = response.url().slice(siteURL.length);
-        responses.push({ path, status: response.status() });
-        if (response.status() >= 400) failed.push(`${response.status()} ${path}`);
-      }
-    });
-    await page.unroute(siteURL);
-    await page.route(siteURL, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: item.html }));
-    const stylesheet = page.waitForResponse((response) => {
-      const { pathname } = new URL(response.url());
-      return pathname === `${BASE_PATH}${item.stylesheet}`;
-    });
-    await page.goto(siteURL);
-    const response = await stylesheet;
-    const expectedCss = await published(resolve(DOCS, item.stylesheet));
-    expect.soft(sha256(await response.body()), `${item.label} 적용 stylesheet SHA-256`).toBe(sha256(expectedCss));
-
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    console.log(`(c) ${item.label} ${page.viewportSize().width}x${page.viewportSize().height} overflow=${overflow} 4xx=${failed.length}`);
-    expect.soft(overflow, `${item.label} 문서 가로 넘침`).toBe(0);
-    expect.soft(failed, `${item.label} 내부 자산 4xx`).toEqual([]);
-    await item.checkImage(responses);
-  }
 });
 
 test('(d) 현재 HTML·CSS·메타가 참조하는 자산은 모두 200 응답과 게시 바이트를 갖고 브라우저가 실제 요청한다', async ({ page, request }) => {
@@ -241,7 +160,7 @@ test('(d) 현재 HTML·CSS·메타가 참조하는 자산은 모두 200 응답�
     } else {
       const base = path.split('/').pop();
       const match = base.match(/^(.+)\.([0-9a-f]{12})\.([a-z0-9]+)$/);
-      expect.soft(!!match, `${ref}: V1 6경로도 지문 이름도 아님`).toBe(true);
+      expect.soft(!!match, `${ref}: V1 경로도 지문 이름도 아님`).toBe(true);
       if (match) expect.soft(actual.slice(0, 12), `${ref} 게시 바이트 SHA-256 앞 12자리`).toBe(match[2]);
     }
     localRefs.set(path, actual);
@@ -277,7 +196,7 @@ test('(d) 현재 HTML·CSS·메타가 참조하는 자산은 모두 200 응답�
   const requestedPaths = new Set(requested);
   const stylesheetPath = [...localRefs.keys()].find((path) => path.endsWith('.css'));
   expect.soft(requestedPaths.has(stylesheetPath), `브라우저 stylesheet 요청 ${stylesheetPath}`).toBe(true);
-  // T005(k): 현재 V3 문서는 인라인 칩을 쓰고 구 배경 SVG를 요청하지 않는다. 구 문서 모의 (c)는 hero-optics 200을 유지한다.
+  // T005(k): 현재 V3 문서는 인라인 칩을 쓰고 구 배경 SVG를 요청하지 않는다.
   expect.soft(requestedPaths.has('assets/hero-optics.svg'), 'V3 문서 구 배경 SVG 미요청').toBe(false);
   await expect(page.locator('#top .art'), 'V3 인라인 칩 .art').toHaveCount(1);
 });

@@ -6,8 +6,8 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 
-// 캐시 호환 게시 구조(C-F06, FR-013·FR-015). 공개 기준(e045c87) 문서와 V1 문서가 같은 게시 트리에서
-// 각자 자기 자산을 받아야 한다. 바이트·지문 비교에는 Git이 게시하는 바이트(LF)가 필요하므로, docs/를
+// 게시 구조(C-F06, FR-013·FR-015). 현재 문서는 지문 이름의 자산만 받는다. 옛 판(V1·V2)의 자산은
+// 2026-12-26에 주소를 바꾸며 뺐다(새 주소로 공개한 적이 없다). 바이트·지문 비교에는 Git이 게시하는 바이트(LF)가 필요하므로, docs/를
 // 그 바이트로 바꿔 GitHub Pages와 같은 하위 경로에 따로 띄운다. 공개 기준 바이트는 Git 객체에서 읽는다.
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -60,8 +60,8 @@ test.beforeAll(async () => {
 
 test.afterAll(() => new Promise((done) => server.close(done)));
 
-test('(a) 이미 공개한 site.css·brand.png·.nojekyll은 공개 기준 바이트 그대로 준다', async ({ request }) => {
-  for (const name of ['site.css', 'brand.png', '.nojekyll']) {
+test('(a) brand.png·.nojekyll은 공개 기준 바이트 그대로 준다', async ({ request }) => {
+  for (const name of ['brand.png', '.nojekyll']) {
     const response = await request.get(`${siteURL}${name}`);
     expect(response.status(), name).toBe(200);
     expect.soft(sha256(await response.body()), `docs/${name} SHA-256`).toBe(sha256(baseline(`docs/${name}`)));
@@ -105,69 +105,4 @@ test('(b) 현재 V3 문서는 지문 stylesheet 하나와 인라인 칩을 쓰�
     expect.soft(chip.svgs, '.art SVG 수').toBe(3);
   }
   await expect(page.locator('#top')).not.toHaveCSS('background-image', /hero-optics/);
-});
-
-test('(c) 구 문서 이미지 경로는 원본이 아닌 960×960 WebP를 메타데이터 없이 150 KB 이하로 준다', async ({ page }) => {
-  await page.goto(siteURL);
-  const address = `${siteURL}broadcast-controls.webp`;
-  const response = await page.request.get(address);
-  expect(response.status()).toBe(200);
-  const bytes = await response.body();
-  expect(bytes.toString('latin1', 0, 4) + bytes.toString('latin1', 8, 12), 'WebP 시그니처').toBe('RIFFWEBP');
-
-  const size = await page.evaluate(async (source) => {
-    const image = new Image();
-    image.src = source;
-    await image.decode();
-    return [image.naturalWidth, image.naturalHeight];
-  }, address);
-  const chunks = [];
-  for (let at = 12; at + 8 <= bytes.length;) {
-    const length = bytes.readUInt32LE(at + 4);
-    chunks.push(bytes.toString('latin1', at, at + 4));
-    at += 8 + length + (length % 2);
-  }
-  console.log(`(c) ${size.join('×')} ${bytes.length} bytes chunks=${chunks.join(',')} sha256=${sha256(bytes)}`);
-
-  expect.soft(size, '치수').toEqual([960, 960]);
-  expect.soft(bytes.length, '바이트 수').toBeLessThanOrEqual(150_000);
-  expect.soft(sha256(bytes), '원본과 다른 파일').not.toBe(sha256(baseline('docs/broadcast-controls.webp')));
-  expect.soft(chunks.filter((chunk) => !['VP8 ', 'VP8L', 'VP8X', 'ALPH'].includes(chunk)), '이미지 밖 청크').toEqual([]);
-});
-
-test('(d) 캐시에 남은 공개 기준 문서는 이 게시 트리에서도 구 stylesheet와 구 화면 배치를 받는다', async ({ page }) => {
-  // 문서 응답만 공개 기준 HTML로 바꾼다. 자산은 지금 게시 트리에서 받는다.
-  await page.route(siteURL, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: baseline('docs/index.html') }));
-  const failed = [];
-  const errors = [];
-  page.on('response', (response) => response.status() >= 400 && failed.push(`${response.status()} ${response.url().replace(siteURL, '')}`));
-  page.on('requestfailed', (request) => failed.push(`${request.failure()?.errorText} ${request.url().replace(siteURL, '')}`));
-  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-  page.on('pageerror', (error) => errors.push(error.message));
-  const stylesheet = page.waitForResponse((response) => new URL(response.url()).pathname === `${BASE_PATH}site.css`);
-  await page.goto(siteURL);
-  const css = await (await stylesheet).body();
-
-  const shown = await page.evaluate(async () => {
-    const image = document.querySelector('img.hero-image');
-    await image.decode().catch(() => {});
-    const { width, height } = image.getBoundingClientRect();
-    return {
-      natural: image.naturalWidth,
-      box: `${Math.round(width)}×${Math.round(height)}`,
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    };
-  });
-  for (const name of ['site.css', 'broadcast-controls.webp', 'brand.png']) {
-    expect.soft((await page.request.get(`${siteURL}${name}`)).status(), `구 문서 자산 ${name}`).toBe(200);
-  }
-  const { width, height } = page.viewportSize();
-  console.log(`(d) ${width}x${height} css=${sha256(css).slice(0, 12)} naturalWidth=${shown.natural} 이미지 ${shown.box} 넘침 ${shown.overflow}px | 4xx·실패 ${failed.join(', ') || 0}`);
-
-  expect.soft(sha256(css), '적용된 stylesheet SHA-256').toBe(sha256(baseline('docs/site.css')));
-  expect.soft(shown.natural, '구 Hero 이미지 표시').toBeGreaterThan(0);
-  expect.soft(shown.overflow, '문서 가로 넘침').toBe(0);
-  expect.soft(failed, '4xx·실패 요청').toEqual([]);
-  expect.soft(errors, '콘솔 오류').toEqual([]);
 });

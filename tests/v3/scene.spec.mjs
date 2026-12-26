@@ -46,16 +46,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 test.use({ trace: 'off' });
 const BASELINE = 'a30c8f63813d3b0ad2967b96989dbbfda0397db2';
 const RESUME = 'https://seoyoung-like.github.io/blueseo-resume/';
-const LEGACY = [
-  '.nojekyll',
-  'brand.png',
-  'site.css',
-  'broadcast-controls.webp',
-  'site.f641f8f41f65.css',
-  'site.180c7ddd8cf2.css',
-  'assets/hero-optics.svg',
-  'assets/og-image.f068c3df1384.png',
-];
+const LEGACY = ['.nojekyll', 'brand.png'];
 const MODULE_TAG = /<script\b[^>]*\btype="module"[^>]*>/gi;
 const MODULE_SRC = /src="(\.\/assets\/v3\/motion\.([0-9a-f]{12})\.js)"/;
 const CSS_LINK = /<link\b[^>]*\brel="stylesheet"[^>]*\bhref="(\.\/site\.([0-9a-f]{12})\.css)"/;
@@ -444,6 +435,16 @@ test('(c) 절대 currentTime 28 프레임이 r6 기준 프레임과 일치한다
     colorContext = await colorBrowser.newContext(built.options);
     const colorPage = await colorContext.newPage();
     await colorPage.goto('/');
+    // 기준 촬영 때의 소개 문구 길이와 여백으로 되돌려 칩을 같은 픽셀에 놓는다. 지금 문구에서의 위치는 static-layer (c)가 잰다.
+    await colorPage.evaluate(() => {
+      const [first, second] = document.querySelectorAll('.hero-intro p');
+      first.textContent = '웹 크롤링·Python·AI/AX에 특화된 개발자입니다.';
+      second.textContent = '프로토타입을 풀스택·모바일·GUI 앱으로 제품화하며 배포와 운영까지 맡습니다.';
+      if (innerWidth <= 760) {
+        document.querySelector('.hero-role').style.marginTop = '8px';
+        for (const selector of ['.hero-intro', '.hero-links']) document.querySelector(selector).style.marginTop = '24px';
+      }
+    });
     await waitRunning(colorPage, 4200);
     const browserVersion = colorBrowser.version();
     // Chrome은 멈춘 직후 한 번 그린 위치를 기준으로 칩 층을 다시 쓴다. 기준 캡처는 조작 모양이 바뀌지 않은 채 t=0에서 멈췄으므로
@@ -627,7 +628,7 @@ test('(e) 지문 계약: 잠금·V2 불변, 2지문 일치, 런타임 참조 0, 
   for (const path of LEGACY) {
     const current = readFileSync(resolve(ROOT, 'docs', path));
     const baseline = execFileSync('git', ['show', `${BASELINE}:docs/${path}`], { cwd: ROOT });
-    expect.soft(sha256(gitComparable(current, path)), `V2 8경로 바이트 불변 ${path}(특성화)`).toBe(sha256(gitComparable(baseline, path)));
+    expect.soft(sha256(gitComparable(current, path)), `V2 2경로 바이트 불변 ${path}(특성화)`).toBe(sha256(gitComparable(baseline, path)));
   }
   const docsFiles = walk(resolve(ROOT, 'docs')).map((file) => relative(resolve(ROOT, 'docs'), file).replaceAll('\\', '/'));
   expect.soft(docsFiles.filter((file) => file.endsWith('.map')), '.map 파일 없음').toEqual([]);

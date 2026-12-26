@@ -8,8 +8,8 @@ import { Script } from 'node:vm';
 // V3 게시 지문 스크립트(CSS·모션 JS). Node 내장 모듈만 쓴다.
 // 원본 LF 정규화(JS는 주석 줄·들여쓰기·빈 줄도 뺀다) → 게시할 바이트의 SHA-256 앞 12자리
 // → docs/site.<fp>.css·docs/assets/v3/motion.<fp>.js 쓰기
-// → docs/index.html의 stylesheet·module script 참조 갱신 → 공개한 적 없고 참조도 없는 이전 V3 CSS/JS 삭제.
-// V2 8경로와 이미 공개한 파일, package-lock.json은 건드리지 않는다.
+// → docs/index.html의 stylesheet·module script 참조 갱신 → 새 문서도 공개 중인 문서도 부르지 않는 CSS/JS 삭제.
+// 지금 공개 중인 문서가 부르는 파일과 package-lock.json은 건드리지 않는다.
 
 const root = process.cwd();
 const docsDir = resolve(root, 'docs');
@@ -18,25 +18,15 @@ const indexPath = join(docsDir, 'index.html');
 const cssSourcePath = resolve(root, 'src/v3/site.css');
 const jsSourcePath = resolve(root, 'src/v3/motion.js');
 
-const LEGACY_PATHS = new Set([
-  '.nojekyll',
-  'brand.png',
-  'site.css',
-  'broadcast-controls.webp',
-  'site.f641f8f41f65.css',
-  'site.180c7ddd8cf2.css',
-  'assets/hero-optics.svg',
-  'assets/og-image.f068c3df1384.png',
-]);
-
-// 이미 공개한 파일 이름. 방금 옛 문서를 연 브라우저가 캐시가 끝날 때까지 부르므로 지우지 않는다.
-// 공개본은 마지막으로 받은 origin/main이다. Git 저장소가 아닌 사본에는 공개본이 없다.
+// 공개 중인 문서(마지막으로 받은 origin/main의 index.html)가 부르는 파일 이름.
+// 방금 그 문서를 연 브라우저가 캐시가 끝날 때까지 부르므로 이번 공개까지는 남기고, 다음 빌드 때 지운다.
+// Git 저장소가 아닌 사본에는 공개본이 없다.
 function publishedNames() {
   try {
-    const paths = execFileSync('git', ['ls-tree', '-r', '--name-only', 'origin/main', 'docs/'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    return new Set(paths.split('\n').map((path) => path.slice(path.lastIndexOf('/') + 1)));
+    const html = execFileSync('git', ['show', 'origin/main:docs/index.html'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
+    return new Set([...html.matchAll(/\b(?:href|src)="\.\/([^"]+)"/g)].map((match) => match[1].slice(match[1].lastIndexOf('/') + 1)));
   } catch {
-    console.warn('공개본(origin/main)을 읽지 못했다. 이미 공개한 CSS·JS도 참조가 없으면 지운다');
+    console.warn('공개본(origin/main)을 읽지 못했다. 공개 중인 CSS·JS도 새 문서가 부르지 않으면 지운다');
     return new Set();
   }
 }
@@ -120,7 +110,7 @@ const published = publishedNames();
 const removedCss = [];
 for (const name of readdirSync(docsDir)) {
   if (!/^site\.[0-9a-f]{12}\.css$/.test(name)) continue;
-  if (name === cssOutputName || LEGACY_PATHS.has(name) || published.has(name)) continue;
+  if (name === cssOutputName || published.has(name)) continue;
   unlinkSync(join(docsDir, name));
   removedCss.push(name);
 }

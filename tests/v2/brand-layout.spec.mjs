@@ -14,8 +14,8 @@ const COPY = {
     brand: 'BlueSEO',
     role: 'AI-Native Developer',
     intro: [
-      '웹 크롤링·Python·AI/AX에 특화된 개발자입니다.',
-      '프로토타입을 풀스택·모바일·GUI 앱으로 제품화하며 배포와 운영까지 맡습니다.',
+      'AI/AX · Python · WebCrawling에 특화된 개발자입니다.',
+      'AI로 만든 프로토타입을 [웹 풀스택 · 모바일 · GUI 앱]으로 초기 제품화하며 배포와 운영까지 진행하고 있습니다.',
     ],
     links: [
       { href: RESUME, label: 'Resume', accessible: 'Resume (외부 사이트)' },
@@ -25,28 +25,29 @@ const COPY = {
   },
   about: {
     h2: 'About',
-    lead: '웹 크롤링·Python·AI/AX 전문성을 바탕으로 제품 개발부터 배포와 운영까지 수행합니다.',
-    experience: 'Python, PyQt, Selenium을 활용해 쇼핑몰 라이브 방송 자동화와 실시간 챗봇을 개발했습니다.',
-    h3: 'AI를 활용하는 개발 흐름',
+    lead: 'AI/AX · Python · WebCrawling 기술을 바탕으로 제품 개발부터 배포와 운영까지 수행합니다.',
+    experience: 'LangChain, local-llm, PyQt, Selenium을 활용해 라이브 커머스 방송 자동화와 실시간 챗봇을 개발했습니다.',
+    h3: 'AI-Native Develop Flow',
     flow: '단계별 AI 에이전트가 작업을 분담하고, 사람이 주요 결정을 내리며 결과를 검증합니다.',
     steps: [
-      ['01', '기획', '요구사항·명세'],
-      ['02', '디자인', '화면·흐름 설계'],
-      ['03', '구현', '테스트 중심 개발'],
-      ['04', '리뷰·QA', '품질 검증'],
-      ['05', '배포·운영', '확인 후 배포'],
+      ['01', '리서치', '자료수집'],
+      ['02', '기획', '요구사항·명세'],
+      ['03', '디자인', '화면·흐름 설계'],
+      ['04', '개발', 'SDD·TDD'],
+      ['05', '리뷰·QA', '품질 검증'],
+      ['06', '배포·운영', '확인 후 배포'],
     ],
   },
   areas: {
     h2: 'Development Areas',
     core: [
-      ['Web Crawling', '웹 데이터 수집과 크롤링 자동화'],
-      ['Python', '자동화 프로그램과 개발 도구 구현'],
       ['AI/AX', 'AI를 활용한 개발과 업무 흐름 개선'],
+      ['Python', '백엔드 개발, 자동화 도구, 개발 툴 구현'],
+      ['Web Crawling', '웹 데이터 수집과 크롤링 자동화'],
     ],
     productH3: '제품 구현 역량',
     product: [
-      ['풀스택 개발', '웹 서비스의 제품화'],
+      ['풀스택 개발', '초기 웹 서비스의 제품화'],
       ['모바일·GUI 앱 개발', '사용 환경에 맞는 앱 구현'],
       ['배포·운영', '배포 전 검증과 운영 점검'],
     ],
@@ -63,122 +64,6 @@ const COPY = {
   },
   skip: '본문으로 건너뛰기',
   coreListName: '핵심 개발 분야',
-};
-
-// 디자인 v2.1 역할별 계산 토큰 표: [fontSize, fontWeight, lineHeight, letterSpacing] (px, px, px)
-const TYPOGRAPHY = {
-  '1280x720': {
-    '.hero h1': [102.4, 700, 102.4, -5.632],
-    '.hero-role': [39.04, 500, 47.6288, -1.3664],
-    '.hero-intro p:first-child': [18, 650, 30.6, -0.16],
-    '.hero-intro p:last-child': [18, 400, 30.6, -0.16],
-    '.panel h2': [40.96, 650, 47.104, -1.8432],
-    '.about-intro .lead': [20, 600, 32, -0.5],
-    '.about-intro > p:last-child': [16, 400, 27.2, -0.16],
-    '.workflow > p': [16, 400, 27.2, -0.16],
-    '.workflow h3': [18, 650, 25.2, -0.36],
-    '.workflow-list li > span:first-child': [16, 600, 26.4, -0.16],
-    '.workflow-list li > span:last-child': [16, 400, 26.4, -0.16],
-    '.core-areas h3': [25.6, 650, 30.72, -0.64],
-    '.core-areas p': [16, 400, 27.2, -0.16],
-    '.product-areas h3': [18, 650, 25.2, -0.36],
-    '.product-areas strong': [16, 650, 24, -0.16],
-    '.product-areas li span': [16, 400, 27.2, -0.16],
-    '.button-primary': [16, 650, 22.4, 'normal'],
-    '.button-secondary': [16, 650, 22.4, 'normal'],
-    '.external-mark': [18, 650, 18, 'normal'],
-    '.footer-brand': [22, 700, 26.4, -0.77],
-    '.footer a': [16, 500, 22.4, 'normal'],
-  },
-  '1440x900': {
-    '.hero h1': [115.2, 700, 115.2, -6.336],
-    '.hero-role': [40, 500, 48.8, -1.4],
-    '.hero-intro p:first-child': [18, 650, 30.6, -0.16],
-    '.hero-intro p:last-child': [18, 400, 30.6, -0.16],
-    '.panel h2': [44, 650, 50.6, -1.98],
-    '.about-intro .lead': [20, 600, 32, -0.5],
-    '.about-intro > p:last-child': [16, 400, 27.2, -0.16],
-    '.workflow > p': [16, 400, 27.2, -0.16],
-    '.workflow h3': [18, 650, 25.2, -0.36],
-    '.workflow-list li > span:first-child': [16, 600, 26.4, -0.16],
-    '.workflow-list li > span:last-child': [16, 400, 26.4, -0.16],
-    '.core-areas h3': [28, 650, 33.6, -0.7],
-    '.core-areas p': [16, 400, 27.2, -0.16],
-    '.product-areas h3': [18, 650, 25.2, -0.36],
-    '.product-areas strong': [16, 650, 24, -0.16],
-    '.product-areas li span': [16, 400, 27.2, -0.16],
-    '.button-primary': [16, 650, 22.4, 'normal'],
-    '.button-secondary': [16, 650, 22.4, 'normal'],
-    '.external-mark': [18, 650, 18, 'normal'],
-    '.footer-brand': [22, 700, 26.4, -0.77],
-    '.footer a': [16, 500, 22.4, 'normal'],
-  },
-  '360x740': {
-    '.hero h1': [56, 700, 56, -3.08],
-    '.hero-role': [24, 500, 29.28, -0.84],
-    '.hero-intro p:first-child': [16, 650, 27.2, -0.16],
-    '.hero-intro p:last-child': [16, 400, 27.2, -0.16],
-    '.panel h2': [30, 650, 34.5, -1.35],
-    '.about-intro .lead': [18, 600, 28.8, -0.45],
-    '.about-intro > p:last-child': [16, 400, 27.2, -0.16],
-    '.workflow > p': [16, 400, 27.2, -0.16],
-    '.workflow h3': [18, 650, 25.2, -0.36],
-    '.workflow-list li > span:first-child': [16, 600, 26.4, -0.16],
-    '.workflow-list li > span:last-child': [16, 400, 26.4, -0.16],
-    '.core-areas h3': [22, 650, 26.4, -0.55],
-    '.core-areas p': [16, 400, 27.2, -0.16],
-    '.product-areas h3': [18, 650, 25.2, -0.36],
-    '.product-areas strong': [16, 650, 24, -0.16],
-    '.product-areas li span': [16, 400, 27.2, -0.16],
-    '.button-primary': [16, 650, 22.4, 'normal'],
-    '.button-secondary': [16, 650, 22.4, 'normal'],
-    '.external-mark': [18, 650, 18, 'normal'],
-    '.footer-brand': [22, 700, 26.4, -0.77],
-    '.footer a': [16, 500, 22.4, 'normal'],
-  },
-  '390x844': {
-    '.hero h1': [56, 700, 56, -3.08],
-    '.hero-role': [24, 500, 29.28, -0.84],
-    '.hero-intro p:first-child': [16, 650, 27.2, -0.16],
-    '.hero-intro p:last-child': [16, 400, 27.2, -0.16],
-    '.panel h2': [30, 650, 34.5, -1.35],
-    '.about-intro .lead': [18, 600, 28.8, -0.45],
-    '.about-intro > p:last-child': [16, 400, 27.2, -0.16],
-    '.workflow > p': [16, 400, 27.2, -0.16],
-    '.workflow h3': [18, 650, 25.2, -0.36],
-    '.workflow-list li > span:first-child': [16, 600, 26.4, -0.16],
-    '.workflow-list li > span:last-child': [16, 400, 26.4, -0.16],
-    '.core-areas h3': [22, 650, 26.4, -0.55],
-    '.core-areas p': [16, 400, 27.2, -0.16],
-    '.product-areas h3': [18, 650, 25.2, -0.36],
-    '.product-areas strong': [16, 650, 24, -0.16],
-    '.product-areas li span': [16, 400, 27.2, -0.16],
-    '.button-primary': [16, 650, 22.4, 'normal'],
-    '.button-secondary': [16, 650, 22.4, 'normal'],
-    '.external-mark': [18, 650, 18, 'normal'],
-    '.footer-brand': [22, 700, 26.4, -0.77],
-    '.footer a': [16, 500, 22.4, 'normal'],
-  },
-};
-
-// 디자인 v2.1 레이아웃 실측 표.
-const LAYOUT = {
-  '1280x720': { heroHeight: 720, shellWidth: 1120, panelPadding: 51.2, contentGap: 32, contentTop: 24, contentBottom: 64, aboutColumns: [479.016, 479.016], aboutGap: 57.6, workflowTop: 0, workflowLeft: 38.4, h2Margin: 32, heroLinkGap: 16, footerGap: 16 },
-  '1440x900': { heroHeight: 900, shellWidth: 1200, panelPadding: 56, contentGap: 32, contentTop: 24, contentBottom: 64, aboutColumns: [511, 511], aboutGap: 64, workflowTop: 0, workflowLeft: 40, h2Margin: 32, heroLinkGap: 16, footerGap: 16 },
-  '360x740': { heroHeight: 740, shellWidth: 312, panelPadding: 24, contentGap: 24, contentTop: 16, contentBottom: 48, aboutColumns: [262], aboutGap: 24, workflowTop: 24, workflowLeft: 0, h2Margin: 24, heroLinkGap: 12, footerGap: 8 },
-  '390x844': { heroHeight: 844, shellWidth: 341.25, panelPadding: 24, contentGap: 24, contentTop: 16, contentBottom: 48, aboutColumns: [291.25], aboutGap: 24, workflowTop: 24, workflowLeft: 0, h2Margin: 24, heroLinkGap: 12, footerGap: 8 },
-};
-
-const COLORS = {
-  background: 'rgb(7, 19, 34)',
-  text: 'rgb(240, 246, 252)',
-  muted: 'rgb(185, 204, 224)',
-  accent: 'rgb(181, 227, 244)',
-  buttonInk: 'rgb(16, 38, 59)',
-  panelSolid: 'rgb(16, 34, 54)',
-  line: 'rgb(51, 78, 104)',
-  controlBorder: 'rgb(128, 155, 181)',
-  panel: 'rgba(16, 34, 54, 0.88)',
 };
 
 const viewportKey = (page) => {
@@ -436,7 +321,7 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
   expect.soft(computed.panelH2Count, '패널 h2 수').toBe(2);
   allEqual(computed.panelH2All, 'rgb(7, 23, 46)', 'h2 색');
   expect.soft(computed.lead, 'About lead 색').toBe('rgb(7, 23, 46)');
-  expect.soft(computed.workflowCount, 'AI 흐름 단계 수').toBe(5);
+  expect.soft(computed.workflowCount, 'AI 흐름 단계 수').toBe(6);
   expect.soft(computed.workflowBg, '워크플로 배경 #eef4ff').toBe('rgb(238, 244, 255)');
   expect.soft(computed.workflowBorderLeft, '워크플로 왼쪽 선 #0536bc').toBe('rgb(5, 54, 188)');
   allEqual(computed.stepBgAll, 'rgb(5, 54, 188)', '단계 번호 면');
@@ -465,10 +350,10 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
   expect.soft(computed.bodyFontSize, '본문 글자 크기').toBeGreaterThanOrEqual(16);
 
   const layout = {
-    '1280x720': { heroHeight: 720, shellWidth: 1120, panelPadding: 71.68, h2Margin: 40, workflowTop: 32, workflowLeft: 36, heroLinkGap: 16, footerGap: 16 },
-    '1440x900': { heroHeight: 900, shellWidth: 1200, panelPadding: 80.64, h2Margin: 40, workflowTop: 32, workflowLeft: 36, heroLinkGap: 16, footerGap: 16 },
-    '360x740': { heroHeight: 748.92, shellWidth: 312, panelPadding: 48, h2Margin: 25, workflowTop: 24, workflowLeft: 18, heroLinkGap: 12, footerGap: 8 },
-    '390x844': { heroHeight: 844, shellWidth: 341.25, panelPadding: 48, h2Margin: 25, workflowTop: 24, workflowLeft: 18, heroLinkGap: 12, footerGap: 8 },
+    '1280x720': { heroHeight: 720, shellWidth: 1120, panelPadding: 81.68, h2Margin: 40, workflowTop: 32, workflowLeft: 36, heroLinkGap: 16, footerGap: 16 },
+    '1440x900': { heroHeight: 900, shellWidth: 1200, panelPadding: 90.64, h2Margin: 40, workflowTop: 32, workflowLeft: 36, heroLinkGap: 16, footerGap: 16 },
+    '360x740': { heroHeight: 748.92, shellWidth: 312, panelPadding: 58, h2Margin: 25, workflowTop: 24, workflowLeft: 18, heroLinkGap: 12, footerGap: 8 },
+    '390x844': { heroHeight: 844, shellWidth: 341.25, panelPadding: 58, h2Margin: 25, workflowTop: 24, workflowLeft: 18, heroLinkGap: 12, footerGap: 8 },
   }[key];
   const closing = {
     '1280x720': { padding: 207.36, font: 103.04 },
@@ -482,7 +367,7 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
   near(computed.closingWidth, page.viewportSize().width, `${key} 감사 영역 너비(화면 전체)`, 0.8);
   near(computed.heroHeight, layout.heroHeight, `${key} Hero 높이`, 0.8);
   near(computed.shellWidth, layout.shellWidth, `${key} shell 너비`, 0.8);
-  // V3 r2: .about 패널은 --section padding, .areas는 edition A의 padding-top 4px를 쓴다.
+  // V3 r2: .about 패널은 --section + 10px padding, .areas는 edition A의 padding-top 4px를 쓴다.
   near(computed.panelPaddingTopAll[0], layout.panelPadding, `${key} about 패널 padding`, 0.8);
   near(computed.panelPaddingTopAll[1], 4, `${key} areas 패널 padding-top`, 0.8);
   near(computed.contentGap, 0, `${key} 내용 gap`, 0.8);
@@ -697,7 +582,7 @@ test('(g) 특성화: 구조·순서·제목 계층과 lang="en" 범위가 계약
   expect.soft(structure.footerAfterMain, 'footer가 main 뒤').toBe(true);
   expect.soft(structure.h1, 'h1 개수').toBe(1);
   expect.soft(structure.h2, 'h2 문구').toEqual(['About', 'Development Areas']);
-  expect.soft(structure.aboutSteps >= 3 && structure.aboutSteps <= 5, 'About 순서 목록 3~5단계').toBe(true);
+  expect.soft(structure.aboutSteps, 'About 순서 목록 6단계').toBe(6);
   expect.soft(structure.coreCount, '핵심 분야 3개').toBe(3);
   expect.soft(structure.productCount, '제품 구현 역량 3개').toBe(3);
   expect.soft(structure.coreBeforeProduct, '핵심 분야가 역량보다 먼저').toBe(true);

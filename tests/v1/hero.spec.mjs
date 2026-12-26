@@ -41,7 +41,7 @@ async function expectInFirstScreen(page) {
   const targets = {
     'h1 BlueSEO': hero.getByRole('heading', { level: 1, name: 'BlueSEO', exact: true }),
     '역할': hero.getByText('AI-Native Developer', { exact: true }),
-    '소개(전문 분야)': hero.locator('p', { hasText: '크롤링' }),
+    '소개(전문 분야)': hero.locator('p', { hasText: 'WebCrawling' }),
     '소개(제품 구현)': hero.locator('p', { hasText: '배포' }),
     'Resume 링크': hero.locator(`a[href="${RESUME}"]`),
     'GitHub 링크': hero.locator(`a[href="${GITHUB}"]`),
@@ -84,7 +84,7 @@ const minimumRatio = (box) => (box.large ? 3 : 4.5);
 async function expectReadable(page, state) {
   const boxes = await textBoxes(page);
   const texts = boxes.map((box) => box.text).join(' ');
-  for (const word of ['BlueSEO', 'AI-Native Developer', '크롤링', '배포', 'Resume', 'GitHub']) {
+  for (const word of ['BlueSEO', 'AI-Native Developer', 'WebCrawling', '배포', 'Resume', 'GitHub']) {
     expect(texts, `측정 대상에 "${word}"`).toContain(word);
   }
   expect(outsideViewport(page, boxes), '화면 밖 글자는 캡처로 잴 수 없음').toEqual([]);
@@ -124,15 +124,15 @@ test('(a) 첫 화면에 정체성 문구와 두 링크가 모두 보이고 링�
   await expectInFirstScreen(page);
 });
 
-test('(b) 소개는 크롤링·Python·AI/AX를 먼저 말하고 제품 구현·배포·운영을 잇는다', async ({ page }) => {
+test('(b) 소개는 AI/AX·Python·WebCrawling을 먼저 말하고 제품 구현·배포·운영을 잇는다', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('main'), '소개 문구').toContainText('크롤링');
+  await expect(page.locator('main'), '소개 문구').toContainText('WebCrawling');
   const intro = (await page.locator(`${HERO} p`).allInnerTexts()).join(' ');
   const position = (word) => {
     expect(intro, `Hero 소개에 "${word}"`).toContain(word);
     return intro.indexOf(word);
   };
-  const first = ['크롤링', 'Python', 'AI/AX'].map(position);
+  const first = ['AI/AX', 'Python', 'WebCrawling'].map(position);
   const then = ['풀스택', '모바일', 'GUI', '배포', '운영'].map(position);
   expect(Math.max(...first), '전문 분야가 먼저').toBeLessThan(Math.min(...then));
 });

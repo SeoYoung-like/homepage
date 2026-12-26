@@ -50,23 +50,22 @@ test('(a) main은 Hero → About → Development Areas 순서이고 Footer가 �
   expect(await page.locator('#areas h2').allTextContents()).toEqual(['Development Areas']);
 });
 
-test('(b) About은 3~5단계 AI 활용 흐름을, Areas는 핵심 분야를 제품 구현 역량보다 먼저 보여준다', async ({ page }) => {
+test('(b) About은 6단계 AI 활용 흐름을, Areas는 핵심 분야를 제품 구현 역량보다 먼저 보여준다', async ({ page }) => {
   await page.goto('/');
   expect(await page.locator('#about ol').count(), 'About의 순서 목록').toBe(1);
   const steps = await page.locator('#about ol > li').allInnerTexts();
-  expect(steps.length, 'AI 활용 흐름 단계 수').toBeGreaterThanOrEqual(3);
-  expect(steps.length, 'AI 활용 흐름 단계 수').toBeLessThanOrEqual(5);
+  expect(steps.length, 'AI 활용 흐름 단계 수').toBe(6);
 
   const flow = steps.join('\n');
-  const order = ['기획', '디자인', '구현', '리뷰', '배포'].map((word) => {
+  const order = ['리서치', '기획', '디자인', '개발', '리뷰', '배포'].map((word) => {
     expect(flow, `흐름에 "${word}"`).toContain(word);
     return flow.indexOf(word);
   });
-  expect(order, '기획 → 디자인 → 구현 → 리뷰 → 배포 순서').toEqual([...order].sort((a, b) => a - b));
+  expect(order, '리서치 → 기획 → 디자인 → 개발 → 리뷰 → 배포 순서').toEqual([...order].sort((a, b) => a - b));
   expect(flow).toContain('운영');
 
   const about = await page.locator('#about').innerText();
-  for (const word of ['크롤링', 'Python', 'AI/AX', '배포', '운영', 'AI 에이전트', '사람']) {
+  for (const word of ['WebCrawling', 'Python', 'AI/AX', '배포', '운영', 'AI 에이전트', '사람']) {
     expect(about, `About에 "${word}"`).toContain(word);
   }
 

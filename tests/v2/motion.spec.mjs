@@ -249,11 +249,11 @@ test('(d) 특성화: JavaScript 비활성에서도 모든 영역 문구가 보�
     h1: 'BlueSEO',
     role: 'AI-Native Developer',
     intro: [
-      '웹 크롤링·Python·AI/AX에 특화된 개발자입니다.',
-      '프로토타입을 풀스택·모바일·GUI 앱으로 제품화하며 배포와 운영까지 맡습니다.',
+      'AI/AX · Python · WebCrawling에 특화된 개발자입니다.',
+      'AI로 만든 프로토타입을 [웹 풀스택 · 모바일 · GUI 앱]으로 초기 제품화하며 배포와 운영까지 진행하고 있습니다.',
     ],
-    about: '웹 크롤링·Python·AI/AX 전문성을 바탕으로 제품 개발부터 배포와 운영까지 수행합니다.',
-    areas: 'Web Crawling',
+    about: 'AI/AX · Python · WebCrawling 기술을 바탕으로 제품 개발부터 배포와 운영까지 수행합니다.',
+    areas: 'AI/AX',
     closing: 'Thank you.',
     footer: 'BlueSEO',
   });

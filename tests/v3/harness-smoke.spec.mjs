@@ -44,13 +44,15 @@ test('(a) Node 정적 서버: Pages MIME 표와 텍스트 LF 정규화가 Git �
   expect.soft(normalizePublishedBytes('x.js', Buffer.from('a\r\nb')).toString('utf8')).toBe('a\nb');
   expect.soft(normalizePublishedBytes('x.png', Buffer.from([0x0d, 0x0a, 0x89])).toString('hex')).toBe('0d0a89');
 
+  const document = (await readFile(resolve(ROOT, 'docs/index.html'))).toString('utf8');
+  const style = document.match(/href="\.\/(site\.[0-9a-f]{12}\.css)"/)[1];
+  const script = document.match(/src="\.\/(assets\/v3\/motion\.[0-9a-f]{12}\.js)"/)[1];
   for (const [path, type] of [
     ['/', 'text/html; charset=utf-8'],
-    ['/site.180c7ddd8cf2.css', 'text/css; charset=utf-8'],
-    ['/assets/hero-optics.svg', 'image/svg+xml'],
+    [`/${style}`, 'text/css; charset=utf-8'],
+    [`/${script}`, 'application/javascript; charset=utf-8'],
     ['/brand.png', 'image/png'],
-    ['/broadcast-controls.webp', 'image/webp'],
-    ['/assets/og-image.f068c3df1384.png', 'image/png'],
+    ['/assets/og-image.c04b195e5549.png', 'image/png'],
   ]) {
     const response = await request.get(path);
     expect.soft(response.status(), `${path} 상태`).toBe(200);
@@ -60,8 +62,8 @@ test('(a) Node 정적 서버: Pages MIME 표와 텍스트 LF 정규화가 Git �
   // 텍스트는 LF 정규화된 Git 게시 바이트와 정확히 같아야 한다.
   for (const [path, file] of [
     ['/', 'docs/index.html'],
-    ['/site.180c7ddd8cf2.css', 'docs/site.180c7ddd8cf2.css'],
-    ['/assets/hero-optics.svg', 'docs/assets/hero-optics.svg'],
+    [`/${style}`, `docs/${style}`],
+    [`/${script}`, `docs/${script}`],
   ]) {
     const response = await request.get(path);
     const body = await response.body();
@@ -72,8 +74,7 @@ test('(a) Node 정적 서버: Pages MIME 표와 텍스트 LF 정규화가 Git �
   // 이미지는 원바이트 그대로.
   for (const [path, file] of [
     ['/brand.png', 'docs/brand.png'],
-    ['/broadcast-controls.webp', 'docs/broadcast-controls.webp'],
-    ['/assets/og-image.f068c3df1384.png', 'docs/assets/og-image.f068c3df1384.png'],
+    ['/assets/og-image.c04b195e5549.png', 'docs/assets/og-image.c04b195e5549.png'],
   ]) {
     const response = await request.get(path);
     const body = await response.body();

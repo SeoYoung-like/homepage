@@ -1925,7 +1925,7 @@ test('(j) SC-001 4상태: 스크롤 0 Hero 문구·두 링크 경계/중심/44×
       });
       expect.soft(info.scrollY, `${stateName} 스크롤 0`).toBe(0);
       expect.soft(info.overflow, `${stateName} 가로 넘침 0`).toBeLessThanOrEqual(0);
-      expect.soft(info.copyText.includes('AI-Native Developer') && info.copyText.includes('웹 크롤링'), `${stateName} Hero 문구`).toBe(true);
+      expect.soft(info.copyText.includes('AI-Native Developer') && info.copyText.includes('WebCrawling'), `${stateName} Hero 문구`).toBe(true);
       expect.soft(info.copyVisible, `${stateName} Hero 문구 표시`).toBe(true);
       expect.soft(info.copyInside, `${stateName} Hero 문구 화면 안`).toBe(true);
       expect.soft(info.links.length, `${stateName} 두 링크`).toBe(2);

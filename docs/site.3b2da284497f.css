@@ -44,6 +44,7 @@ ul { list-style: none; padding: 0; }
 a { color: inherit; }
 h1, h2, h3, p, li { overflow-wrap: anywhere; }
 p { word-break: keep-all; }
+.keep { white-space: nowrap; }
 .sr-only {
   position: absolute;
   width: 1px;
@@ -96,7 +97,7 @@ main:focus-visible::after {
   background: var(--background);
   border-bottom: 1px solid var(--line);
 }
-.hero::before {
+.hero::before, .closing::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -206,7 +207,7 @@ main:focus-visible::after {
 .motion-toggle:focus-visible { box-shadow: 0 0 0 7px var(--background); }
 
 .content { display: grid; gap: 0; padding-block: 0; color: var(--ink); }
-.panel { background: none; border: 0; border-radius: 0; padding: var(--section) 0; min-width: 0; }
+.panel { background: none; border: 0; border-radius: 0; padding: calc(var(--section) + 10px) 0; min-width: 0; }
 .areas { border: 0; padding-top: 4px; }
 .panel h2, .footer-brand { font-family: var(--latin); color: var(--ink); font-weight: 750; }
 .panel h2 {
@@ -253,7 +254,7 @@ main:focus-visible::after {
 .about-intro > p:last-child { padding-top: 4px; font-size: clamp(1.125rem, 1.55vw, 1.3rem); }
 .workflow { margin-top: 44px; padding: 32px 36px 36px; background: #eef4ff; border-left: 4px solid var(--key); }
 .workflow > p { margin-top: 9px; }
-.workflow-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); list-style: none; padding: 0; margin: 28px 0 0; }
+.workflow-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); list-style: none; padding: 0; margin: 40px 0 0; }
 .workflow-list li { position: relative; isolation: isolate; padding: 0 8px 0 0; }
 .workflow-list li:not(:last-child)::before { content: ""; position: absolute; top: 17px; left: 0; width: 100%; height: 2px; background: #849fdc; z-index: -1; }
 .step {
@@ -286,6 +287,25 @@ main:focus-visible::after {
 .product-areas ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
 .product-areas li { min-width: 0; padding-left: 18px; border-left: 3px solid var(--key); }
 .product-areas li span { display: block; margin-top: 5px; }
+/* The page ends the way it starts: hero background, hero lettering. */
+.closing {
+  position: relative;
+  padding-block: clamp(129.6px, 16.2vw, 237.6px);
+  background: var(--background);
+  border-block: 1px solid var(--line);
+}
+.closing p {
+  position: relative;
+  color: var(--text);
+  font-family: Arial, system-ui, sans-serif;
+  font-size: clamp(3.5rem, 8.05vw, 7.35rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.054em;
+  text-indent: -.02em;
+}
+.closing span { color: var(--accent); }
+
 .footer {
   display: flex;
   align-items: center;
@@ -293,7 +313,6 @@ main:focus-visible::after {
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: 26px 0 32px;
-  border-block-start: 1px solid var(--line);
 }
 .footer .footer-brand { font-size: 1.6rem; line-height: 1.2; letter-spacing: -.045em; }
 .footer nav ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
@@ -341,7 +360,7 @@ main:focus-visible::after {
     padding: 74px 0 12px;
     gap: 12px;
   }
-  .hero::before {
+  .hero::before, .closing::before {
     -webkit-mask-image: linear-gradient(0deg, #000, transparent 60%);
     mask-image: linear-gradient(0deg, #000, transparent 60%);
   }
@@ -375,6 +394,12 @@ main:focus-visible::after {
   .panel .lead { font-size: 1.35rem; line-height: 1.55; }
   .footer { align-items: flex-start; flex-direction: column; gap: var(--space-1); }
   .footer nav ul { gap: 12px 20px; }
+}
+/* Short phones: the five-line intro still leaves the whole chip on the first screen. */
+@media (max-width: 760px) and (max-height: 780px) {
+  .hero-role { margin-top: 4px; }
+  .hero-intro { margin-top: 16px; }
+  .hero-links { margin-top: 10px; }
 }
 @media (max-width: 760px) and (max-height: 510px) {
   .art { width: min(95vw, 400px); }

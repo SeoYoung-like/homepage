@@ -41,9 +41,7 @@ const projects = [
 ];
 
 export default defineConfig({
-  // tests/v3 를 포함하고 지원 도구 tests/ops-v3 는 Playwright Test 수집에서 제외한다.
   testDir: './tests',
-  testIgnore: ['**/ops-v3/**'],
   forbidOnly: true,
   retries: 0,
   // 멈춘 검사를 끊는 총 시간이다. 제품 시한이 아니며, 그것은 검사마다 따로 잰다.

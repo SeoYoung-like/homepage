@@ -22,7 +22,8 @@ const V2_CSS = 'site.180c7ddd8cf2.css';
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const cssFingerprint = (bytes) => sha256(Buffer.from(bytes.toString('latin1').replaceAll('\r\n', '\n'), 'latin1')).slice(0, 12);
 
-// 인계본 r6-reference-measurements.json layouts (box_tolerance_css_px = 2). 조작 상자는 T008(b)에서 잰다.
+// 인계본 r6-reference-measurements.json layouts (box_tolerance_css_px = 2).
+// 390x844는 2026-12-26에 소개 문구가 길어진 만큼 옮긴 값이다. 조작 상자는 T008(b)에서 잰다.
 const LAYOUT = {
   '1440x900': {
     art: [705.609375, 96.703125, 705.59375, 705.59375],
@@ -37,10 +38,10 @@ const LAYOUT = {
     github: [240, 497.359375, 144, 52],
   },
   '390x844': {
-    art: [7.796875, 412.5625, 374.390625, 374.390625],
-    copy: [24.375, 118.03125, 341.25, 282.53125],
-    resume: [24.375, 352.5625, 130.25, 48],
-    github: [166.625, 352.5625, 128, 48],
+    art: [7.796875, 439.109375, 374.390625, 374.390625],
+    copy: [24.375, 91.484375, 341.25, 335.625],
+    resume: [24.375, 379.109375, 130.25, 48],
+    github: [166.625, 379.109375, 128, 48],
   },
   '360x740': {
     art: [7.203125, 390.328125, 345.59375, 345.59375],
@@ -467,9 +468,9 @@ test('(c) 인계본 토큰·바뀐 문구(출처 ID)와 art·copy·CTA 상자가
   expect.soft(tokens.fontFaces, '@font-face 없음').toEqual([]);
 
   // 바뀐 문구: C-18(단계 번호), C-30/C-31(조작), C-32(칩 장식), C-34(theme-color). V2 수용 문구 44조각은 brand-layout (a)가 검사한다.
-  expect.soft(tokens.steps, 'C-18 단계 번호 01~05').toEqual([
+  expect.soft(tokens.steps, 'C-18 단계 번호 01~06').toEqual([
     { text: '01', hidden: 'true' }, { text: '02', hidden: 'true' }, { text: '03', hidden: 'true' },
-    { text: '04', hidden: 'true' }, { text: '05', hidden: 'true' },
+    { text: '04', hidden: 'true' }, { text: '05', hidden: 'true' }, { text: '06', hidden: 'true' },
   ]);
   expect.soft(tokens.toggle, 'C-30/C-31 조작 문구·상태').toEqual({
     label: '배경 움직임 정지', title: '움직임 정지', pressed: 'false', hidden: true,
@@ -686,7 +687,7 @@ async function removeProbeStyle(page) {
 async function expectStaticTextContrast(page, state) {
   const boxes = await textBoxesAll(page);
   const texts = boxes.map((box) => box.text).join(' ');
-  for (const word of ['BlueSEO', 'AI-Native Developer', '크롤링', 'Resume', 'GitHub']) {
+  for (const word of ['BlueSEO', 'AI-Native Developer', 'WebCrawling', 'Resume', 'GitHub']) {
     expect.soft(texts, `${state} 측정 대상에 "${word}"`).toContain(word);
   }
   await injectProbeStyle(page, 'body, body *:not(svg):not(svg *) { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }');
@@ -1094,15 +1095,15 @@ test('(j) B-02: 인라인 칩 .art가 고정 I/O·BUS·CORE 판과 라벨을 갖
   }
 });
 
-// 사례 (l) 공통: 지문 스크립트(CSS 단독) 격리 사본 실행 — 생성·결정성·변경·이전 삭제·V2 8경로/lock 불변.
-test('(l) 지문 스크립트(CSS): site.<12hex>.css 생성·HTML 갱신·두 번 동일·원본 변경·이전 V3 CSS 삭제·V2 8경로/lock 불변', async () => {
+// 사례 (l) 공통: 지문 스크립트(CSS 단독) 격리 사본 실행 — 생성·결정성·변경·이전 삭제·V2 2경로/lock 불변.
+test('(l) 지문 스크립트(CSS): site.<12hex>.css 생성·HTML 갱신·두 번 동일·원본 변경·이전 V3 CSS 삭제·V2 2경로/lock 불변', async () => {
   const scriptPath = resolve(ROOT, 'scripts/fingerprint-v3.mjs');
   const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'));
   expect.soft(pkg.scripts?.['build:v3'], 'package.json scripts.build:v3').toBe('node scripts/fingerprint-v3.mjs');
   expect.soft(existsSync(scriptPath), 'scripts/fingerprint-v3.mjs 존재').toBe(true);
   if (!existsSync(scriptPath)) return;
 
-  const legacy = ['.nojekyll', 'brand.png', 'site.css', 'broadcast-controls.webp', V1_CSS, V2_CSS, 'assets/hero-optics.svg', 'assets/og-image.f068c3df1384.png'];
+  const legacy = ['.nojekyll', 'brand.png'];
   const temp = mkdtempSync(join(tmpdir(), 'v3-fingerprint-'));
   try {
     mkdirSync(join(temp, 'src/v3'), { recursive: true });
@@ -1130,8 +1131,8 @@ test('(l) 지문 스크립트(CSS): site.<12hex>.css 생성·HTML 갱신·두 �
     expect.soft(readFileSync(join(temp, 'docs/index.html')).includes(Buffer.from('\r')), 'HTML CR 없음').toBe(false);
     expect.soft(existsSync(join(temp, 'docs/site.aaaaaaaaaaaa.css')), '참조 없는 이전 V3 CSS 삭제').toBe(false);
     for (const path of legacy) {
-      expect.soft(existsSync(join(temp, 'docs', path)), `V2 8경로 유지 ${path}`).toBe(true);
-      expect.soft(sha256(readFileSync(join(temp, 'docs', path))), `V2 8경로 바이트 불변 ${path}`).toBe(legacyBefore[path]);
+      expect.soft(existsSync(join(temp, 'docs', path)), `V2 2경로 유지 ${path}`).toBe(true);
+      expect.soft(sha256(readFileSync(join(temp, 'docs', path))), `V2 2경로 바이트 불변 ${path}`).toBe(legacyBefore[path]);
     }
     expect.soft(sha256(readFileSync(join(temp, 'package-lock.json'))), 'package-lock 불변').toBe(lockBefore);
 
@@ -1151,7 +1152,7 @@ test('(l) 지문 스크립트(CSS): site.<12hex>.css 생성·HTML 갱신·두 �
     expect.soft(readFileSync(join(temp, `docs/site.${fp2}.css`)).equals(Buffer.from(changed, 'utf8')), '새 CSS = LF 원본').toBe(true);
     expect.soft(readFileSync(join(temp, 'docs/index.html'), 'utf8'), 'HTML 새 참조').toContain(`href="./site.${fp2}.css"`);
     for (const path of legacy) {
-      expect.soft(sha256(readFileSync(join(temp, 'docs', path))), `변경 뒤 V2 8경로 불변 ${path}`).toBe(legacyBefore[path]);
+      expect.soft(sha256(readFileSync(join(temp, 'docs', path))), `변경 뒤 V2 2경로 불변 ${path}`).toBe(legacyBefore[path]);
     }
     expect.soft(sha256(readFileSync(join(temp, 'package-lock.json'))), '변경 뒤 package-lock 불변').toBe(lockBefore);
     console.log(`(l) fp=${fp} fp2=${fp2} sourceBytes=${Buffer.byteLength(source)}`);
