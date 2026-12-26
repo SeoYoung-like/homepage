@@ -96,7 +96,7 @@ main:focus-visible::after {
   background: var(--background);
   border-bottom: 1px solid var(--line);
 }
-.hero::before {
+.hero::before, .closing::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -286,6 +286,25 @@ main:focus-visible::after {
 .product-areas ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
 .product-areas li { min-width: 0; padding-left: 18px; border-left: 3px solid var(--key); }
 .product-areas li span { display: block; margin-top: 5px; }
+/* The page ends the way it starts: hero background, hero lettering. */
+.closing {
+  position: relative;
+  padding-block: clamp(129.6px, 16.2vw, 237.6px);
+  background: var(--background);
+  border-block: 1px solid var(--line);
+}
+.closing p {
+  position: relative;
+  color: var(--text);
+  font-family: Arial, system-ui, sans-serif;
+  font-size: clamp(3.5rem, 8.05vw, 7.35rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.054em;
+  text-indent: -.02em;
+}
+.closing span { color: var(--accent); }
+
 .footer {
   display: flex;
   align-items: center;
@@ -293,7 +312,6 @@ main:focus-visible::after {
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: 26px 0 32px;
-  border-block-start: 1px solid var(--line);
 }
 .footer .footer-brand { font-size: 1.6rem; line-height: 1.2; letter-spacing: -.045em; }
 .footer nav ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
@@ -341,7 +359,7 @@ main:focus-visible::after {
     padding: 74px 0 12px;
     gap: 12px;
   }
-  .hero::before {
+  .hero::before, .closing::before {
     -webkit-mask-image: linear-gradient(0deg, #000, transparent 60%);
     mask-image: linear-gradient(0deg, #000, transparent 60%);
   }

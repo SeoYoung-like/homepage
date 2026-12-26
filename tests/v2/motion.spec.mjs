@@ -140,6 +140,8 @@ async function expectFinalAndStill(page, selector) {
       background: style.backgroundColor,
       border: style.borderTopColor,
       borderWidth: style.borderTopWidth,
+      borderBottom: style.borderBottomColor,
+      borderBottomWidth: style.borderBottomWidth,
       box: [box.x, box.y, box.width, box.height],
     };
   }, selector);
@@ -151,23 +153,24 @@ async function expectFinalAndStill(page, selector) {
   expect.soft(first.opacity, `${selector} opacity`).toBe('1');
   expect.soft(first.visibility, `${selector} visibility`).toBe('visible');
   expect.soft(second, `${selector} 경계 상자 정지(200ms 간격)`).toEqual(first.box);
-  // T005(k) V3 r2 토큰: 패널·Footer 배경 없음, 패널 외곽 없음, Footer 위 선 1px #bccae1.
-  expect.soft(first.background, `${selector} 최종 background`).toBe('rgba(0, 0, 0, 0)');
-  if (selector === 'footer') {
-    expect.soft(first.borderWidth, 'footer 위 선 폭').toBe('1px');
-    expect.soft(first.border, 'footer 위 선 색').toBe('rgb(188, 202, 225)');
+  // T005(k) V3 r2 토큰: 패널·Footer 배경과 외곽 없음. 감사 영역만 배경 #f2f6ff와 위아래 선 1px #bccae1.
+  // Footer 위에 있던 선은 바로 위 감사 영역의 아랫선으로 옮겼다.
+  expect.soft(first.background, `${selector} 최종 background`).toBe(selector === '.closing' ? 'rgb(242, 246, 255)' : 'rgba(0, 0, 0, 0)');
+  if (selector === '.closing') {
+    expect.soft([first.borderWidth, first.borderBottomWidth], '감사 영역 위아래 선 폭').toEqual(['1px', '1px']);
+    expect.soft([first.border, first.borderBottom], '감사 영역 위아래 선 색').toEqual(['rgb(188, 202, 225)', 'rgb(188, 202, 225)']);
   } else {
     expect.soft(first.borderWidth, `${selector} 외곽 없음`).toBe('0px');
   }
 }
 
 test('(b) 각 영역은 중앙 또는 도달 가능한 최대 위치에서 최종 상태로 보이고 정지해 있으며 모션 감소·JS 비활성에서도 같다', async ({ page, browser, baseURL }, testInfo) => {
-  for (const selector of ['#about', '#areas', 'footer']) {
+  for (const selector of ['#about', '#areas', '.closing', 'footer']) {
     await page.goto('/');
     await expectFinalAndStill(page, selector);
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const selector of ['#about', '#areas', 'footer']) {
+  for (const selector of ['#about', '#areas', '.closing', 'footer']) {
     await page.goto('/');
     await expectFinalAndStill(page, selector);
   }
@@ -175,7 +178,7 @@ test('(b) 각 영역은 중앙 또는 도달 가능한 최대 위치에서 최�
 
   const context = await createTestContext(browser, testInfo, { mode: 'nojs', baseURL });
   const noJs = await context.newPage();
-  for (const selector of ['#about', '#areas', 'footer']) {
+  for (const selector of ['#about', '#areas', '.closing', 'footer']) {
     await noJs.goto('/');
     await expectFinalAndStill(noJs, selector);
   }
@@ -213,7 +216,7 @@ test('(c) Hero 두 링크 경계 상자는 스크롤 전환 뒤에도 같고 lay
       }),
     [RESUME, GITHUB]);
   const initial = await measure();
-  for (const selector of ['#about', '#areas', 'footer']) {
+  for (const selector of ['#about', '#areas', '.closing', 'footer']) {
     await page.evaluate((sel) => {
       const el = document.querySelector(sel);
       window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 40, behavior: 'instant' });
@@ -239,6 +242,7 @@ test('(d) 특성화: JavaScript 비활성에서도 모든 영역 문구가 보�
     intro: [...document.querySelectorAll('.hero-intro p')].map((p) => p.textContent.trim()),
     about: document.querySelector('#about .lead')?.textContent.trim(),
     areas: document.querySelector('#areas .core-areas h3')?.textContent.trim(),
+    closing: document.querySelector('.closing')?.textContent.trim(),
     footer: document.querySelector('.footer-brand')?.textContent.trim(),
   }));
   expect(copy).toEqual({
@@ -250,9 +254,10 @@ test('(d) 특성화: JavaScript 비활성에서도 모든 영역 문구가 보�
     ],
     about: '웹 크롤링·Python·AI/AX 전문성을 바탕으로 제품 개발부터 배포와 운영까지 수행합니다.',
     areas: 'Web Crawling',
+    closing: 'Thank you.',
     footer: 'BlueSEO',
   });
-  for (const selector of ['#about', '#areas', 'footer']) {
+  for (const selector of ['#about', '#areas', '.closing', 'footer']) {
     await expectFinalAndStill(page, selector);
   }
   // 모든 문구 요소(직접 텍스트를 가진 하위 요소 전체)가 실제로 보이는지 확인한다.

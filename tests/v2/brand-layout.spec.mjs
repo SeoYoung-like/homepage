@@ -51,6 +51,7 @@ const COPY = {
       ['배포·운영', '배포 전 검증과 운영 점검'],
     ],
   },
+  closing: 'Thank you.',
   footer: {
     brand: 'BlueSEO',
     nav: '페이지 탐색',
@@ -241,6 +242,7 @@ test('(a) 영역별 문구가 디자인 인계본 원고와 같고 모든 본문
     '제품 구현 역량 3개',
   ).toEqual(COPY.areas.product);
 
+  await expect(page.locator('main > .closing')).toHaveText(COPY.closing);
   await expect(page.locator('footer .footer-brand')).toHaveText(COPY.footer.brand);
   await expect(page.locator('footer nav')).toHaveAttribute('aria-label', COPY.footer.nav);
   expect(
@@ -392,7 +394,14 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
       secondaryRadius: prop('.button-secondary', 'borderTopLeftRadius'),
       footerCount: document.querySelectorAll('.footer a').length,
       footerLinkAll: all('.footer a', 'color'),
-      footerBorderColor: prop('.footer', 'borderTopColor'),
+      closingBg: prop('.closing', 'backgroundColor'),
+      closingBorderColors: [prop('.closing', 'borderTopColor'), prop('.closing', 'borderBottomColor')],
+      closingBorderWidths: [prop('.closing', 'borderTopWidth'), prop('.closing', 'borderBottomWidth')],
+      closingPadding: [num('.closing', 'paddingTop'), num('.closing', 'paddingBottom')],
+      closingColor: prop('.closing p', 'color'),
+      closingFont: [num('.closing p', 'fontSize'), num('.closing p', 'lineHeight')],
+      closingHeight: box('.closing p')?.height ?? null,
+      closingWidth: box('.closing')?.width ?? null,
       footerBorderWidth: prop('.footer', 'borderTopWidth'),
       focusVar: getComputedStyle(document.body).getPropertyValue('--focus').trim(),
       heroHeight: box('#top')?.height ?? null,
@@ -443,8 +452,12 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
   expect.soft(computed.secondaryRadius, 'GitHub 버튼 반경').toBe('4px');
   expect.soft(computed.footerCount, 'Footer 링크 수').toBe(3);
   allEqual(computed.footerLinkAll, 'rgb(25, 43, 67)', 'Footer 링크 색');
-  expect.soft(computed.footerBorderColor, 'Footer 테두리 색').toBe('rgb(188, 202, 225)');
-  expect.soft(computed.footerBorderWidth, 'Footer 테두리 폭').toBe('1px');
+  // 감사 영역이 바닥 메뉴 바로 위에 온다. 바닥 메뉴 위의 선은 이 영역의 아랫선이 대신한다.
+  expect.soft(computed.closingBg, '감사 영역 배경 #f2f6ff').toBe('rgb(242, 246, 255)');
+  expect.soft(computed.closingBorderColors, '감사 영역 위아래 선 색').toEqual(['rgb(188, 202, 225)', 'rgb(188, 202, 225)']);
+  expect.soft(computed.closingBorderWidths, '감사 영역 위아래 선 폭').toEqual(['1px', '1px']);
+  expect.soft(computed.closingColor, '감사 문구 색 #0d2354').toBe('rgb(13, 35, 84)');
+  expect.soft(computed.footerBorderWidth, 'Footer 자체 선 없음(감사 영역 아랫선이 대신)').toBe('0px');
   expect.soft(computed.focusVar, '포커스 토큰').toBe('#a43500');
   expect.soft(computed.bodyFont.split(',')[0].trim(), 'font-family 첫 항목').toBe('"Noto Sans KR"');
   expect.soft(computed.fontFaces, '@font-face').toEqual([]);
@@ -457,6 +470,16 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
     '360x740': { heroHeight: 748.92, shellWidth: 312, panelPadding: 48, h2Margin: 25, workflowTop: 24, workflowLeft: 18, heroLinkGap: 12, footerGap: 8 },
     '390x844': { heroHeight: 844, shellWidth: 341.25, panelPadding: 48, h2Margin: 25, workflowTop: 24, workflowLeft: 18, heroLinkGap: 12, footerGap: 8 },
   }[key];
+  const closing = {
+    '1280x720': { padding: 207.36, font: 103.04 },
+    '1440x900': { padding: 233.28, font: 115.92 },
+    '360x740': { padding: 129.6, font: 56 },
+    '390x844': { padding: 129.6, font: 56 },
+  }[key];
+  computed.closingPadding.forEach((value, i) => near(value, closing.padding, `${key} 감사 영역 ${i ? '아래' : '위'} 여백`, 0.8));
+  computed.closingFont.forEach((value, i) => near(value, closing.font, `${key} 감사 문구 ${i ? '줄 높이' : '글자 크기'}`, 0.6));
+  near(computed.closingHeight, closing.font, `${key} 감사 문구 한 줄`, 0.8);
+  near(computed.closingWidth, page.viewportSize().width, `${key} 감사 영역 너비(화면 전체)`, 0.8);
   near(computed.heroHeight, layout.heroHeight, `${key} Hero 높이`, 0.8);
   near(computed.shellWidth, layout.shellWidth, `${key} shell 너비`, 0.8);
   // V3 r2: .about 패널은 --section padding, .areas는 edition A의 padding-top 4px를 쓴다.
@@ -661,6 +684,9 @@ test('(g) 특성화: 구조·순서·제목 계층과 lang="en" 범위가 계약
       areasH2Lang: document.querySelector('#areas h2').getAttribute('lang'),
       coreH3Lang: [...document.querySelectorAll('.core-areas h3')].map((h) => h.getAttribute('lang')),
       heroLinkLang: [...document.querySelectorAll('nav[aria-label="공개 링크"] a span[lang="en"]')].map((s) => s.textContent.trim()),
+      closingLang: document.querySelector('.closing p').getAttribute('lang'),
+      closingAfterAreas: main.lastElementChild === document.querySelector('.closing')
+        && !!(areas.compareDocumentPosition(main.lastElementChild) & Node.DOCUMENT_POSITION_FOLLOWING),
       footerBrandLang: document.querySelector('.footer-brand').getAttribute('lang'),
       footerAboutLang: [...document.querySelectorAll('footer a')].map((a) => [a.getAttribute('href'), a.getAttribute('lang')]),
       langEnCount: document.querySelectorAll('[lang="en"]').length,
@@ -678,7 +704,7 @@ test('(g) 특성화: 구조·순서·제목 계층과 lang="en" 범위가 계약
   expect.soft(structure.hasOperations, 'Areas "운영" 텍스트').toBe(true);
   expect.soft(structure.navNames.sort(), 'nav 이름 2개').toEqual(['공개 링크', '페이지 탐색'].sort());
 
-  // 따로 선 영문 표기(브랜드명·역할·h2·핵심 h3·영문 링크 이름·Footer 브랜드)에만 lang="en".
+  // 따로 선 영문 표기(브랜드명·역할·h2·핵심 h3·영문 링크 이름·감사 문구·Footer 브랜드)에만 lang="en".
   expect.soft(structure.h1Lang, 'h1 lang=en').toBe('en');
   expect.soft(structure.roleLang, '역할 lang=en').toBe('en');
   expect.soft(structure.aboutH2Lang, 'About h2 lang=en').toBe('en');
@@ -687,7 +713,9 @@ test('(g) 특성화: 구조·순서·제목 계층과 lang="en" 범위가 계약
   expect.soft(structure.heroLinkLang, 'Hero 영문 링크 이름 lang=en').toEqual(['Resume', 'GitHub']);
   expect.soft(structure.footerBrandLang, 'Footer 브랜드 lang=en').toBe('en');
   expect.soft(structure.footerAboutLang, 'Footer 링크 lang').toEqual([['#top', null], ['#about', 'en'], ['#areas', 'en']]);
-  expect.soft(structure.langEnCount, 'lang=en 요소 수').toBe(12);
+  expect.soft(structure.closingLang, '감사 문구 lang=en').toBe('en');
+  expect.soft(structure.closingAfterAreas, '감사 문구는 main의 마지막, Development Areas 뒤').toBe(true);
+  expect.soft(structure.langEnCount, 'lang=en 요소 수').toBe(13);
   expect.soft(structure.koreanWithEn, '한국어 문장 요소에 lang=en 없음').toEqual([]);
   for (const text of structure.langEn) {
     expect.soft(/[\uac00-\ud7a3]/.test(text), `lang=en 요소에 한글 없음: ${text}`).toBe(false);
