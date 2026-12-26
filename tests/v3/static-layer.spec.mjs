@@ -586,8 +586,8 @@ test('(f) 특성화: 금지 항목·주소 규칙을 지키고 버튼은 이름�
     }
   }
   const allowedAnchors = new Set(['#main', '#top', '#about', '#areas']);
-  const allowedAbsolute = new Set([RESUME, GITHUB, 'https://seoyoung-like.github.io/blueseo-homepage/']);
-  const shareImage = /^https:\/\/seoyoung-like\.github\.io\/blueseo-homepage\/assets\/og-image\.[0-9a-f]{12}\.png$/;
+  const allowedAbsolute = new Set([RESUME, GITHUB, 'https://seoyoung-like.github.io/homepage/']);
+  const shareImage = /^https:\/\/seoyoung-like\.github\.io\/homepage\/assets\/og-image\.[0-9a-f]{12}\.png$/;
   for (const anchor of data.anchors) {
     if (/^https?:\/\//i.test(anchor)) expect.soft(allowedAbsolute.has(anchor), `허용 밖 외부 앵커 ${anchor}`).toBe(true);
     else expect.soft(allowedAnchors.has(anchor), `허용 밖 앵커 ${anchor}`).toBe(true);
@@ -1011,7 +1011,7 @@ test('(i) 메타데이터·V3 OG 이미지 200/PNG/1200×630/≤300,000 B·첫 �
       twitterCard: metas('meta[name="twitter:card"]'),
     };
   });
-  const BASE = 'https://seoyoung-like.github.io/blueseo-homepage/';
+  const BASE = 'https://seoyoung-like.github.io/homepage/';
   const TITLE = 'BlueSEO · AI-Native Developer';
   const DESCRIPTION = '웹 크롤링·Python·AI/AX에 특화된 AI-Native Developer BlueSEO입니다. 풀스택·모바일·GUI 앱 개발부터 배포·운영까지 수행합니다.';
   const OG_ALT = '밝은 모눈 배경에 BlueSEO, AI-Native Developer 문구와 세 층으로 나뉜 파란 AI 칩 그림이 있습니다.';

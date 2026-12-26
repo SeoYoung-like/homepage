@@ -4,11 +4,11 @@ import { resolve, sep } from 'node:path';
 import { PAGES_MIME, mimeTypeFor, normalizePublishedBytes } from './static-server.mjs';
 
 // T004: Git 게시 바이트(LF) 모델 서버. docs/ 작업 트리 파일을 텍스트 LF 정규화해
-// GitHub Pages와 같은 하위 경로(/blueseo-homepage/)에 띄우고, 판본 모의 때 문서 응답만 바꾼다.
+// GitHub Pages와 같은 하위 경로(/homepage/)에 띄우고, 판본 모의 때 문서 응답만 바꾼다.
 // MIME 표는 T002 static-server와 같은 Pages 표(.js application/javascript; charset=utf-8 포함)를 쓴다.
 
 export { PAGES_MIME, mimeTypeFor, normalizePublishedBytes };
-export const PAGES_BASE_PATH = '/blueseo-homepage/';
+export const PAGES_BASE_PATH = '/homepage/';
 
 export async function readPublishedBytes(docsDir, relativePath) {
   const root = resolve(docsDir);

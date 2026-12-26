@@ -345,7 +345,7 @@ test('(b) 현재 커밋 docs/ 트리 = V2 8경로·index.html·index.html이 참
   const referenced = [
     html.match(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\.\/(site\.[0-9a-f]{12}\.css)"/)?.[1],
     html.match(/<script\b[^>]*\btype="module"[^>]*\bsrc="\.\/(assets\/v3\/motion\.[0-9a-f]{12}\.js)"/)?.[1],
-    html.match(/<meta\b[^>]*\bproperty="og:image"[^>]*\bcontent="https:\/\/seoyoung-like\.github\.io\/blueseo-homepage\/(assets\/og-image\.[0-9a-f]{12}\.png)"/)?.[1],
+    html.match(/<meta\b[^>]*\bproperty="og:image"[^>]*\bcontent="https:\/\/seoyoung-like\.github\.io\/homepage\/(assets\/og-image\.[0-9a-f]{12}\.png)"/)?.[1],
   ];
   // 이미 공개한 파일(origin/main)은 참조가 끊겨도 그대로 남긴다. 방금 옛 문서를 연 브라우저가 캐시가 끝날 때까지 부른다.
   const published = docsTree('origin/main').filter(({ relative }) => relative !== 'index.html');
@@ -455,7 +455,7 @@ test('(d) HTML·CSS 내부 자산은 V2 8경로 또는 지문 이름이고 Git �
 
   const ogMeta = parseElements(html, 'meta').find((element) => (element.attrs.property ?? '').toLowerCase() === 'og:image');
   const ogImage = ogMeta?.attrs.content;
-  const shareImage = /^https:\/\/seoyoung-like\.github\.io\/blueseo-homepage\/(assets\/og-image\.[0-9a-f]{12}\.png)$/;
+  const shareImage = /^https:\/\/seoyoung-like\.github\.io\/homepage\/(assets\/og-image\.[0-9a-f]{12}\.png)$/;
   const ogMatch = typeof ogImage === 'string' ? ogImage.match(shareImage) : null;
   expect.soft(!!ogMatch, `og:image 주소 형식 ${ogImage}`).toBe(true);
 
@@ -468,7 +468,7 @@ test('(d) HTML·CSS 내부 자산은 V2 8경로 또는 지문 이름이고 Git �
       continue;
     }
     if (/^(?:https?:)?\/\//i.test(ref)) {
-      expect.soft(ref === 'https://seoyoung-like.github.io/blueseo-homepage/', `허용 밖 절대 자산 참조 ${ref}`).toBe(true);
+      expect.soft(ref === 'https://seoyoung-like.github.io/homepage/', `허용 밖 절대 자산 참조 ${ref}`).toBe(true);
       continue;
     }
     expect.soft(/[?#]/.test(ref), `쿼리·해시 없는 자산 경로 ${ref}`).toBe(false);

@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DOCS = resolve(ROOT, 'docs');
-const BASE_PATH = '/blueseo-homepage/';
+const BASE_PATH = '/homepage/';
 const V1_COMMIT = '011cf42dbdd7093c919c7f35558768ca42115445';
 const PUBLIC_BASELINE = 'e045c87589e8419e69066fbbae8817148c01094f';
 const V1_INDEX_BLOB = '993ac0f533f783d90a4ce1e6115abba1cdd22f1d';
@@ -199,7 +199,7 @@ test('(d) 현재 HTML·CSS·메타가 참조하는 자산은 모두 200 응답�
     html.match(/<meta\b[^>]*\bproperty="og:image"[^>]*\bcontent="([^"]*)"/)?.[1] ??
     html.match(/<meta\b[^>]*\bcontent="([^"]*)"[^>]*\bproperty="og:image"/)?.[1];
   expect.soft(ogImage, 'og:image 메타').toBeTruthy();
-  const shareImage = /^https:\/\/seoyoung-like\.github\.io\/blueseo-homepage\/(assets\/og-image\.[0-9a-f]{12}\.png)$/;
+  const shareImage = /^https:\/\/seoyoung-like\.github\.io\/homepage\/(assets\/og-image\.[0-9a-f]{12}\.png)$/;
   const ogMatch = ogImage?.match(shareImage);
   expect.soft(!!ogMatch, `og:image 주소 형식 ${ogImage}`).toBe(true);
 
@@ -211,7 +211,7 @@ test('(d) 현재 HTML·CSS·메타가 참조하는 자산은 모두 200 응답�
       continue;
     }
     if (/^https?:\/\//i.test(ref)) {
-      expect.soft(ref === 'https://seoyoung-like.github.io/blueseo-homepage/', `허용 밖 절대 자산 참조 ${ref}`).toBe(true);
+      expect.soft(ref === 'https://seoyoung-like.github.io/homepage/', `허용 밖 절대 자산 참조 ${ref}`).toBe(true);
       continue;
     }
     pending.push(ref);

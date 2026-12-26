@@ -600,8 +600,8 @@ test('(f) 특성화: 금지 항목·주소 규칙을 지키고 외부 링크는 
   }
 
   const allowedAnchors = new Set(['#main', '#top', '#about', '#areas']);
-  const allowedAbsolute = new Set([RESUME, GITHUB, 'https://seoyoung-like.github.io/blueseo-homepage/']);
-  const shareImage = /^https:\/\/seoyoung-like\.github\.io\/blueseo-homepage\/assets\/og-image\.[0-9a-f]{12}\.png$/;
+  const allowedAbsolute = new Set([RESUME, GITHUB, 'https://seoyoung-like.github.io/homepage/']);
+  const shareImage = /^https:\/\/seoyoung-like\.github\.io\/homepage\/assets\/og-image\.[0-9a-f]{12}\.png$/;
   for (const anchor of data.anchors) {
     if (/^https?:\/\//i.test(anchor)) {
       expect.soft(allowedAbsolute.has(anchor), `허용 밖 외부 앵커 ${anchor}`).toBe(true);

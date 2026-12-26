@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DOCS = resolve(ROOT, 'docs');
-const BASE_PATH = '/blueseo-homepage/';
+const BASE_PATH = '/homepage/';
 const PUBLIC_BASELINE = 'e045c87589e8419e69066fbbae8817148c01094f';
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT });

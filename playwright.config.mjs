@@ -51,7 +51,8 @@ export default defineConfig({
   timeout: 120000,
   // 실제 시간으로 재는 검사(±100 ms)가 많아 브라우저를 한꺼번에 많이 띄우면 시각이 밀린다.
   // PC마다 달라지는 기본값(코어 수의 절반) 대신 고정한다.
-  workers: 4,
+  // 개발 중에는 npm run test:quick -- <spec>, 최종 QA에는 전체 브라우저 행렬을 사용한다.
+  workers: 2,
   reporter: 'list',
   use: {
     baseURL,
