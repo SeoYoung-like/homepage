@@ -23,11 +23,13 @@ const blobId = (bytes) => createHash('sha1').update(`blob ${bytes.length}\0`).up
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
 };
-const TEXT = new Set(['.html', '.css', '.svg']);
+const TEXT = new Set(['.html', '.css', '.js', '.mjs', '.svg']);
 
 // 텍스트 파일은 CRLF로 체크아웃돼 있어도 커밋 때의 개행(LF)으로 내보낸다. 이미지는 그대로 둔다.
 async function published(file) {
@@ -66,17 +68,17 @@ test('(a) 이미 공개한 site.css·brand.png·.nojekyll은 공개 기준 바�
   }
 });
 
-test('(b) V1 문서는 내용 지문 이름의 stylesheet 하나만 쓰고, 그 CSS의 배경이 하위 경로에서 열린다', async ({ page }) => {
+test('(b) 현재 V3 문서는 지문 stylesheet 하나와 인라인 칩을 쓰고 구 SVG·구 자산을 요청하지 않는다', async ({ page }) => {
   const requested = [];
   page.on('response', (response) => requested.push(`${response.status()} ${response.url().replace(siteURL, '')}`));
-  const background = page.waitForResponse(/hero-optics\.svg$/);
+  const stylesheetResponse = page.waitForResponse((response) => /\/site\.[0-9a-f]{12}\.css$/.test(new URL(response.url()).pathname));
   await page.goto(siteURL);
-  expect((await background).url(), '배경 주소').toBe(`${siteURL}assets/hero-optics.svg`);
-  expect((await background).status(), '배경 응답').toBe(200);
+  const stylesheet = await stylesheetResponse;
+  expect(stylesheet.status(), 'stylesheet 응답').toBe(200);
 
-  const stylesheet = page.locator('link[rel="stylesheet"]');
-  await expect(stylesheet).toHaveCount(1);
-  const href = await stylesheet.getAttribute('href');
+  const stylesheetLink = page.locator('link[rel="stylesheet"]');
+  await expect(stylesheetLink).toHaveCount(1);
+  const href = await stylesheetLink.getAttribute('href');
   const url = new URL(href, siteURL);
   const css = await (await page.request.get(url.href)).body();
   const file = url.pathname.slice(BASE_PATH.length);
@@ -88,10 +90,21 @@ test('(b) V1 문서는 내용 지문 이름의 stylesheet 하나만 쓰고, 그 
   expect.soft(requested.filter((line) => line.includes('.css')), '브라우저가 받은 stylesheet').toEqual([`200 ${name}`]);
 
   const html = (await (await page.request.get(siteURL)).body()).toString('utf8');
-  for (const legacy of ['site.css', 'broadcast-controls.webp']) {
-    expect.soft(html, `V1 문서의 ${legacy} 참조`).not.toContain(legacy);
-    expect.soft(requested.filter((line) => line.includes(legacy)), `V1 화면의 ${legacy} 요청`).toEqual([]);
+  for (const legacy of ['site.css', 'broadcast-controls.webp', 'site.f641f8f41f65.css', 'site.180c7ddd8cf2.css', 'assets/hero-optics.svg']) {
+    expect.soft(html, `V3 문서의 ${legacy} 참조`).not.toContain(legacy);
+    expect.soft(requested.filter((line) => line.includes(legacy)), `V3 화면의 ${legacy} 요청`).toEqual([]);
   }
+  const chip = await page.evaluate(() => {
+    const art = document.querySelector('#top .art');
+    return art ? { hidden: art.getAttribute('aria-hidden'), pointer: getComputedStyle(art).pointerEvents, svgs: art.querySelectorAll('svg').length } : null;
+  });
+  expect.soft(chip, '인라인 칩 .art 존재').not.toBeNull();
+  if (chip) {
+    expect.soft(chip.hidden, '.art aria-hidden').toBe('true');
+    expect.soft(chip.pointer, '.art pointer-events').toBe('none');
+    expect.soft(chip.svgs, '.art SVG 수').toBe(3);
+  }
+  await expect(page.locator('#top')).not.toHaveCSS('background-image', /hero-optics/);
 });
 
 test('(c) 구 문서 이미지 경로는 원본이 아닌 960×960 WebP를 메타데이터 없이 150 KB 이하로 준다', async ({ page }) => {

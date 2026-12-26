@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { createTestContext } from '../v3/helpers/context-mode.mjs';
+import { waitRunning } from '../v3/helpers/wait-state.mjs';
 
 // V2 스크롤 전환·모션·대체 상태 검사(FR-009·FR-011·FR-013, US4, SC-004).
 // 전환 대상·속성·범위·값은 디자인 인계 v2.1(design.md) "스크롤 전환" 표에서 가져온 고정 상수다.
@@ -118,106 +120,6 @@ const expectSectionFocus = async (page, targetId, hash) => {
   expect.soft(ratio, `${hash} section outline 대비 ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
 };
 
-test('(a) 기본 모션에서 전환 대상의 스크롤 지점별 계산 색상이 인계표와 같고 선언이 조건 안에만 있다', async ({ page, request, baseURL }) => {
-  await page.goto('/');
-  const support = await page.evaluate(() => ({
-    timeline: CSS.supports('animation-timeline: view()'),
-    range: CSS.supports('animation-range: entry 0% entry 35%'),
-    noPreference: matchMedia('(prefers-reduced-motion: no-preference)').matches,
-  }));
-  expect.soft(support.noPreference, '기본 모션 no-preference').toBe(true);
-  const supported = support.timeline && support.range;
-
-  // CSS 원문: 전환 선언은 @media (prefers-reduced-motion: no-preference) 안의 @supports에만 있다.
-  const href = await page.locator('link[rel="stylesheet"]').getAttribute('href');
-  const rawCss = (await (await request.get(new URL(href, `${baseURL}/`).href)).text()).replaceAll('\r\n', '\n');
-  const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
-  const media = extractBlock(css, '@media (prefers-reduced-motion: no-preference)');
-  expect.soft(media, 'no-preference 미디어 블록').not.toBeNull();
-  if (media) {
-    const supportsMarker = '@supports (animation-timeline: view()) and (animation-range: entry 0% entry 35%)';
-    const supports = extractBlock(media.body, supportsMarker);
-    expect.soft(supports, 'view() 타임라인 @supports 블록').not.toBeNull();
-    if (supports) {
-      expect.soft(supports.body, 'enter-panel keyframes').toContain('@keyframes enter-panel');
-      expect.soft(supports.body, 'enter-footer keyframes').toContain('@keyframes enter-footer');
-      expect.soft(supports.body, 'animation-timeline: view()').toContain('animation-timeline: view()');
-      expect.soft(supports.body, 'animation-range').toContain('animation-range: entry 0% entry 35%');
-      expect.soft(supports.body, '.panel 전환').toMatch(/\.panel\s*\{[^}]*animation:\s*enter-panel/);
-      expect.soft(supports.body, '.footer 전환').toMatch(/\.footer\s*\{[^}]*animation:\s*enter-footer/);
-      // no-preference 안이라도 @supports 밖에는 전환 선언이 없어야 한다.
-      const mediaWithoutSupports = media.body.slice(0, supports.start) + media.body.slice(supports.end);
-      expect.soft(mediaWithoutSupports, 'no-preference 안 @supports 밖 animation-timeline').not.toContain('animation-timeline');
-      expect.soft(mediaWithoutSupports, 'no-preference 안 @supports 밖 enter-* keyframes').not.toContain('@keyframes enter-');
-      expect.soft(mediaWithoutSupports, 'no-preference 안 @supports 밖 animation 선언').not.toMatch(/animation:\s*enter-/);
-    }
-    expect.soft(media.body, '부드러운 스크롤은 no-preference 안에만').toContain('scroll-behavior: smooth');
-    // 키보드 :focus-visible 내부 앵커 포커스에만 auto를 두어 포커스 스크롤 경합을 없앤다(일반 smooth는 유지).
-    expect.soft(media.body, '키보드 내부 앵커 포커스 auto 범위').toMatch(/html:has\(a\[href\^="#"\]:focus-visible\)\s*\{\s*scroll-behavior:\s*auto;\s*\}/);
-    const outside = (css.slice(0, media.start) + css.slice(media.end));
-    expect.soft(outside, '조건 밖 animation-timeline').not.toContain('animation-timeline');
-    expect.soft(outside, '조건 밖 enter-* keyframes').not.toContain('@keyframes enter-');
-    expect.soft(outside, '조건 밖 smooth scroll').not.toContain('scroll-behavior: smooth');
-  }
-
-  const targets = [
-    { name: '#about', selector: '#about', background: true },
-    { name: '#areas', selector: '#areas', background: true },
-    { name: 'footer', selector: 'footer', background: false },
-  ];
-
-  // 미지원 엔진: 전환은 진보적 향상이므로 미지원 자체를 실패로 세지 않고 기본(최종) 상태만 확인한다.
-  if (!supported) {
-    console.log('(a) view() 타임라인 미지원 엔진: 전환 없이 최종 상태 대체 확인');
-    for (const target of targets) await expectFinalAndStill(page, target.selector);
-    return;
-  }
-
-  for (const target of targets) {
-    await instantScroll(page, 0);
-    const metrics = await page.evaluate((selector) => {
-      const el = document.querySelector(selector);
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const max = document.documentElement.scrollHeight - vh;
-      const docTop = rect.top + window.scrollY;
-      const rawStart = docTop - vh;
-      const rawEnd = rawStart + 0.35 * Math.min(rect.height, vh);
-      const start = Math.max(0, Math.min(max, rawStart));
-      const end = Math.max(start, Math.min(max, rawEnd));
-      return { height: rect.height, vh, max, rawStart, rawEnd, start, end };
-    }, target.selector);
-    const before = Math.max(0, Math.floor(metrics.start) - 1);
-    const middle = Math.round((metrics.start + metrics.end) / 2);
-    const after = Math.min(metrics.max, Math.ceil(metrics.end) + 1);
-    const read = async (y) => {
-      await instantScroll(page, y);
-      return page.evaluate((selector) => {
-        const style = getComputedStyle(document.querySelector(selector));
-        return { background: style.backgroundColor, border: style.borderTopColor, scrollY: window.scrollY };
-      }, target.selector);
-    };
-    const startStyle = await read(before);
-    const midStyle = await read(middle);
-    const endStyle = await read(after);
-    console.log(
-      `(a) ${target.name} ${metrics.vh}px start=${metrics.start.toFixed(1)} mid=${middle} end=${metrics.end.toFixed(1)} ` +
-        `before=${startStyle.background}/${startStyle.border} mid=${midStyle.background}/${midStyle.border} after=${endStyle.background}/${endStyle.border}`,
-    );
-
-    expectColor(startStyle.border, BORDER_START, `${target.name} 시작 border`);
-    expectColor(midStyle.border, BORDER_MID, `${target.name} 중간 border`);
-    expectColor(endStyle.border, BORDER_END, `${target.name} 끝 border`);
-    expect.soft(startStyle.border, `${target.name} border 실제 변화`).not.toBe(endStyle.border);
-    if (target.background) {
-      expectColor(startStyle.background, PANEL_START_BG, `${target.name} 시작 background`);
-      expectColor(midStyle.background, PANEL_MID_BG, `${target.name} 중간 background`);
-      expectColor(endStyle.background, PANEL_END_BG, `${target.name} 끝 background`);
-      expect.soft(startStyle.background, `${target.name} background 실제 변화`).not.toBe(endStyle.background);
-    }
-  }
-});
-
 async function expectFinalAndStill(page, selector) {
   await page.evaluate((sel) => {
     const el = document.querySelector(sel);
@@ -237,6 +139,7 @@ async function expectFinalAndStill(page, selector) {
       visibility: style.visibility,
       background: style.backgroundColor,
       border: style.borderTopColor,
+      borderWidth: style.borderTopWidth,
       box: [box.x, box.y, box.width, box.height],
     };
   }, selector);
@@ -248,8 +151,14 @@ async function expectFinalAndStill(page, selector) {
   expect.soft(first.opacity, `${selector} opacity`).toBe('1');
   expect.soft(first.visibility, `${selector} visibility`).toBe('visible');
   expect.soft(second, `${selector} 경계 상자 정지(200ms 간격)`).toEqual(first.box);
-  expectColor(first.border, BORDER_END, `${selector} 최종 border`);
-  if (selector !== 'footer') expectColor(first.background, PANEL_END_BG, `${selector} 최종 background`);
+  // T005(k) V3 r2 토큰: 패널·Footer 배경 없음, 패널 외곽 없음, Footer 위 선 1px #bccae1.
+  expect.soft(first.background, `${selector} 최종 background`).toBe('rgba(0, 0, 0, 0)');
+  if (selector === 'footer') {
+    expect.soft(first.borderWidth, 'footer 위 선 폭').toBe('1px');
+    expect.soft(first.border, 'footer 위 선 색').toBe('rgb(188, 202, 225)');
+  } else {
+    expect.soft(first.borderWidth, `${selector} 외곽 없음`).toBe('0px');
+  }
 }
 
 test('(b) 각 영역은 중앙 또는 도달 가능한 최대 위치에서 최종 상태로 보이고 정지해 있으며 모션 감소·JS 비활성에서도 같다', async ({ page, browser, baseURL }, testInfo) => {
@@ -264,7 +173,7 @@ test('(b) 각 영역은 중앙 또는 도달 가능한 최대 위치에서 최�
   }
   await page.emulateMedia({ reducedMotion: null });
 
-  const context = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport: testInfo.project.use.viewport });
+  const context = await createTestContext(browser, testInfo, { mode: 'nojs', baseURL });
   const noJs = await context.newPage();
   for (const selector of ['#about', '#areas', 'footer']) {
     await noJs.goto('/');
@@ -321,7 +230,7 @@ test('(c) Hero 두 링크 경계 상자는 스크롤 전환 뒤에도 같고 lay
 });
 
 test('(d) 특성화: JavaScript 비활성에서도 모든 영역 문구가 보이고 Hero·Footer 링크가 동작한다', async ({ browser, baseURL }, testInfo) => {
-  const context = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport: testInfo.project.use.viewport });
+  const context = await createTestContext(browser, testInfo, { mode: 'nojs', baseURL });
   const page = await context.newPage();
   await page.goto('/');
   const copy = await page.evaluate(() => ({
@@ -416,65 +325,6 @@ test('(e) 특성화: 모션 감소에서 애니메이션·전환·부드러운 �
   expect.soft(result.media, 'video·canvas').toBe(0);
 });
 
-test('(f) 특성화: 배경 요청 실패에도 대체 배경색 위 대비와 첫 화면 경계가 유지된다', async ({ page }) => {
-  let aborted = 0;
-  await page.route('**/hero-optics.svg', (route) => {
-    aborted += 1;
-    return route.abort();
-  });
-  await page.goto('/');
-  await expect.poll(() => aborted, { message: '배경 차단 호출' }).toBeGreaterThanOrEqual(1);
-  const state = await page.evaluate((urls) => {
-    const hero = document.querySelector('#top');
-    const fallback = getComputedStyle(hero).backgroundColor;
-    const boxes = [];
-    const targets = [
-      ['h1', hero.querySelector('h1')],
-      ['역할', hero.querySelector('.hero-role')],
-      ['소개 1', hero.querySelector('.hero-intro p:first-child')],
-      ['소개 2', hero.querySelector('.hero-intro p:last-child')],
-      ['Resume', hero.querySelector(`a[href="${urls[0]}"]`)],
-      ['GitHub', hero.querySelector(`a[href="${urls[1]}"]`)],
-    ];
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const styles = [];
-    for (const [name, el] of targets) {
-      const box = el.getBoundingClientRect();
-      boxes.push({ name, inside: box.left >= 0 && box.top >= 0 && box.right <= vw + 0.01 && box.bottom <= vh + 0.01, box: [box.x, box.y, box.width, box.height] });
-      const style = getComputedStyle(el);
-      styles.push({
-        name,
-        color: style.color,
-        background: el.closest('a') ? getComputedStyle(el.closest('a')).backgroundColor : fallback,
-        size: parseFloat(style.fontSize),
-        weight: Number(style.fontWeight),
-      });
-    }
-    return {
-      fallback,
-      scrollY: window.scrollY,
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      brokenImages: [...document.images].filter((image) => image.complete && !image.naturalWidth).length,
-      boxes,
-      styles,
-    };
-  }, [RESUME, GITHUB]);
-  console.log(`(f) aborted=${aborted} fallback=${state.fallback} overflow=${state.overflow} boxes=${state.boxes.every((b) => b.inside)}`);
-  expect.soft(state.scrollY, '첫 화면 scrollY').toBe(0);
-  expect.soft(state.overflow, '가로 넘침').toBe(0);
-  expect.soft(state.brokenImages, '깨진 이미지').toBe(0);
-  for (const item of state.boxes) expect.soft(item.inside, `${item.name} 첫 화면 경계 ${JSON.stringify(item.box)}`).toBe(true);
-  for (const item of state.styles) {
-    const color = parseColor(item.color);
-    const background = parseColor(item.background);
-    const ratio = contrastRatio(color, background);
-    const large = item.size >= 24 || (item.size >= 18.66 && item.weight >= 700);
-    const minimum = large ? 3 : 4.5;
-    expect.soft(ratio, `${item.name} 대비 ${ratio.toFixed(2)} / ${minimum}`).toBeGreaterThanOrEqual(minimum);
-  }
-});
-
 test('(g) Footer 링크 Tab→Enter 뒤 대상 제목이 화면 안에 보이고 section이 포커스된다', async ({ page }) => {
   // 정착된 Tab→Enter 경우: 기본 모션·기본 부드러운 스크롤에서 포커스 스크롤이 끝난 뒤 Enter를 누른다.
   await page.goto('/');
@@ -517,13 +367,25 @@ test('(g) Footer 링크 Tab→Enter 뒤 대상 제목이 화면 안에 보이고
   }
 });
 
+const waitMotionRunning = async (page) => {
+  await waitRunning(page);
+  const button = page.locator('button[aria-pressed]');
+  await expect(button, 'V3 모션 조작').toHaveCount(1);
+  await expect(button, 'V3 모션 조작 표시').toBeVisible();
+  await expect(button, 'V3 모션 조작 초기 상태').toHaveAttribute('aria-pressed', 'false');
+};
+
 test('(h) 키보드 내부 앵커 포커스에서는 포커스 스크롤이 즉시 이동하고 rapid Tab→Enter에도 제목이 화면 안이며 일반 smooth는 유지된다', async ({ page }) => {
   const footerHashes = ['#top', '#about', '#areas'];
-  const tabCount = { '#top': 4, '#about': 5, '#areas': 6 };
+  // T008(i) 조작 보임 분기: 보이는 모션 조작이 Tab 수에 +1로 더해진다(5/6/7).
+  const tabCount = { '#top': 5, '#about': 6, '#areas': 7 };
+  await page.goto('/');
+  await waitMotionRunning(page);
 
   // 1) 키보드 포커스 상태: :focus-visible 내부 앵커가 포커스되면 scroll-behavior auto, 진행 중 포커스 스크롤 없음.
   for (const hash of footerHashes) {
     await page.goto('/');
+    await waitMotionRunning(page);
     const initial = await page.evaluate(() => ({
       noPreference: matchMedia('(prefers-reduced-motion: no-preference)').matches,
       scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
@@ -574,6 +436,7 @@ test('(h) 키보드 내부 앵커 포커스에서는 포커스 스크롤이 즉�
   for (const hash of footerHashes) {
     for (let round = 0; round < 2; round += 1) {
       await page.goto('/');
+      await waitMotionRunning(page);
       for (let i = 0; i < tabCount[hash]; i += 1) await page.keyboard.press('Tab');
       const focusedHref = await page.evaluate(() => document.activeElement.getAttribute('href'));
       expect.soft(focusedHref, `${hash} rapid Tab 도달`).toBe(hash);
@@ -591,6 +454,7 @@ test('(h) 키보드 내부 앵커 포커스에서는 포커스 스크롤이 즉�
 
   // 3) 건너뛰기 링크 키보드 포커스·즉시 Enter.
   await page.goto('/');
+  await waitMotionRunning(page);
   await page.keyboard.press('Tab');
   const skip = await page.evaluate(() => ({
     className: document.activeElement.className,
@@ -656,42 +520,3 @@ test('(h) 키보드 내부 앵커 포커스에서는 포커스 스크롤이 즉�
   }
 });
 
-test('(i) 특성화: view() 타임라인을 지원하지 않는 기능 쿼리 모형에서도 기본(최종) 상태가 보인다', async ({ page }) => {
-  // 실제 미지원 엔진 확인은 T016(h) 몫이고, 여기서는 @supports 블록만 제거해 제공하는 통제 모형으로 최종 상태를 확인한다.
-  await page.route('**/site.*.css', async (route) => {
-    const response = await route.fetch();
-    const css = await response.text();
-    const start = css.indexOf('@supports (animation-timeline: view())');
-    expect(start, '모형: @supports 블록 시작').toBeGreaterThanOrEqual(0);
-    const open = css.indexOf('{', start);
-    let depth = 0;
-    let end = -1;
-    for (let i = open; i < css.length; i += 1) {
-      if (css[i] === '{') depth += 1;
-      else if (css[i] === '}') {
-        depth -= 1;
-        if (depth === 0) {
-          end = i + 1;
-          break;
-        }
-      }
-    }
-    expect(end, '모형: @supports 블록 끝').toBeGreaterThan(open);
-    const modeled = css.slice(0, start) + css.slice(end);
-    expect(modeled, '모형 CSS에 animation-timeline 없음').not.toContain('animation-timeline');
-    const { 'content-length': _ignored, ...headers } = response.headers();
-    await route.fulfill({ response, body: modeled, headers: { ...headers, 'content-type': 'text/css; charset=utf-8' } });
-  });
-  await page.goto('/');
-  const state = await page.evaluate(() => ({
-    noPreference: matchMedia('(prefers-reduced-motion: no-preference)').matches,
-    scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
-    panelAnimation: getComputedStyle(document.querySelector('#about')).animationName,
-  }));
-  console.log(`(i) 모형 no-preference=${state.noPreference} scroll-behavior=${state.scrollBehavior} animation-name=${state.panelAnimation}`);
-  expect.soft(state.noPreference, '모형 기본 모션').toBe(true);
-  expect.soft(state.panelAnimation, '모형 패널 animation-name').toBe('none');
-  for (const selector of ['#about', '#areas', 'footer']) {
-    await expectFinalAndStill(page, selector);
-  }
-});

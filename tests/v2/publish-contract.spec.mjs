@@ -42,11 +42,13 @@ const blobId = (bytes) => createHash('sha1').update(`blob ${bytes.length}\0`).up
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
 };
-const TEXT = new Set(['.html', '.css', '.svg']);
+const TEXT = new Set(['.html', '.css', '.js', '.mjs', '.svg']);
 
 // 텍스트 파일은 CRLF로 체크아웃돼 있어도 커밋 때의 개행(LF)으로 내보낸다. 이미지는 그대로 둔다.
 async function published(file) {
@@ -110,6 +112,7 @@ test('(b) 현재 커밋 docs 트리는 허용된 게시 경로만 담고 기획�
       allowedRelative.has(relative) ||
       /^site\.[0-9a-f]{12}\.css$/.test(relative) ||
       /^assets\/og-image\.[0-9a-f]{12}\.png$/.test(relative) ||
+      /^assets\/v3\/motion\.[0-9a-f]{12}\.js$/.test(relative) ||
       /^[a-z0-9-]+\.[0-9a-f]{12}\.js$/.test(relative);
     expect.soft(permitted, `${name}: 허용 목록 밖 게시 경로`).toBe(true);
   }
@@ -274,5 +277,7 @@ test('(d) 현재 HTML·CSS·메타가 참조하는 자산은 모두 200 응답�
   const requestedPaths = new Set(requested);
   const stylesheetPath = [...localRefs.keys()].find((path) => path.endsWith('.css'));
   expect.soft(requestedPaths.has(stylesheetPath), `브라우저 stylesheet 요청 ${stylesheetPath}`).toBe(true);
-  expect.soft(requestedPaths.has('assets/hero-optics.svg'), '브라우저 배경 SVG 요청').toBe(true);
+  // T005(k): 현재 V3 문서는 인라인 칩을 쓰고 구 배경 SVG를 요청하지 않는다. 구 문서 모의 (c)는 hero-optics 200을 유지한다.
+  expect.soft(requestedPaths.has('assets/hero-optics.svg'), 'V3 문서 구 배경 SVG 미요청').toBe(false);
+  await expect(page.locator('#top .art'), 'V3 인라인 칩 .art').toHaveCount(1);
 });

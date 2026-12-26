@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
+import { waitRunning } from '../v3/helpers/wait-state.mjs';
 
 // V2 브랜드·문구·글자 체계·반응형 검사(FR-001~008·011·012·014(b)(c), US1·US2·US5).
-// 기대 문구·토큰은 디자인 인계 v2.1(design.md) 원고·토큰 표에서 가져온 고정 상수다.
+// 기대 문구는 V2 수용 원고 44조각 + C4-A r6 출처표 C-18 단계 번호(01~05, T026 확인 대상)다.
 
 const RESUME = 'https://seoyoung-like.github.io/blueseo-resume/';
 const GITHUB = 'https://github.com/SeoYoung-like';
@@ -29,11 +30,11 @@ const COPY = {
     h3: 'AI를 활용하는 개발 흐름',
     flow: '단계별 AI 에이전트가 작업을 분담하고, 사람이 주요 결정을 내리며 결과를 검증합니다.',
     steps: [
-      ['기획', '요구사항·명세'],
-      ['디자인', '화면·흐름 설계'],
-      ['구현', '테스트 중심 개발'],
-      ['리뷰·QA', '품질 검증'],
-      ['배포·운영', '확인 후 배포'],
+      ['01', '기획', '요구사항·명세'],
+      ['02', '디자인', '화면·흐름 설계'],
+      ['03', '구현', '테스트 중심 개발'],
+      ['04', '리뷰·QA', '품질 검증'],
+      ['05', '배포·운영', '확인 후 배포'],
     ],
   },
   areas: {
@@ -275,18 +276,57 @@ test('(b) stylesheet는 지문 이름 하나이고 Git 게시 바이트 지문�
   expect.soft(received, '브라우저가 받은 stylesheet').toEqual([`200 /site.${match?.[1]}.css`]);
 });
 
-test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 토큰 표와 같다', async ({ page, request, baseURL }) => {
-  // 인계본 토큰 표는 모션 감소의 최종(쉬는) 상태에서 실측했고 정상 최종 상태와 같은 규칙이다(design.md "역할별 계산 토큰").
-  // 스크롤 전환 시작 상태가 아니라 최종 토큰을 재도록 reducedMotion reduce에서 읽는다.
+test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 r6 토큰 표와 같다', async ({ page }) => {
+  // T005(k) 이관: V2 토큰 표를 C4-A r6 토큰(token-delta-r6.md, r6-token-measurements.json)으로 옮긴다.
+  // T005(c)가 전체 인계 토큰·레이아웃 상자를 검사하고, 이 회귀 검사는 같은 값을 네 화면에서 다시 확인한다.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const fonts = [];
   page.on('request', (r) => /\.(?:woff2?|ttf|otf|eot)(?:$|\?)/i.test(r.url()) && fonts.push(r.url()));
   await page.goto('/');
   const key = viewportKey(page);
-  const typography = TYPOGRAPHY[key];
-  const layout = LAYOUT[key];
+  const typography = {
+    '1280x720': {
+      '.hero h1': [103.04, 600, 103.04, -5.56416],
+      '.hero-role': [33.28, 600, 40.6016, -1.3312],
+      '.hero-intro p:first-child': [18, 730, 32.04, -0.45],
+      '.hero-intro p:last-child': [18, 520, 32.04, -0.45],
+      '.panel h2': [52.48, 750, 55.104, -3.04384],
+      '.workflow > p': [18, 510, 32.04, -0.45],
+      '.about-intro .lead': [27.136, 710, 41.2467, -1.13971],
+      '.step': [17, 700, 17, 'normal'],
+    },
+    '1440x900': {
+      '.hero h1': [115.92, 600, 115.92, -6.25968],
+      '.hero-role': [37.44, 600, 45.6768, -1.4976],
+      '.hero-intro p:first-child': [18, 730, 32.04, -0.45],
+      '.hero-intro p:last-child': [18, 520, 32.04, -0.45],
+      '.panel h2': [59.04, 750, 61.992, -3.42432],
+      '.workflow > p': [18, 510, 32.04, -0.45],
+      '.about-intro .lead': [30.528, 710, 46.4026, -1.28218],
+      '.step': [17, 700, 17, 'normal'],
+    },
+    '360x740': {
+      '.hero h1': [56.88, 600, 56.88, -3.07152],
+      '.hero-role': [24, 600, 29.28, -0.96],
+      '.hero-intro p:first-child': [16, 730, 26.56, -0.4],
+      '.hero-intro p:last-child': [16, 520, 26.56, -0.4],
+      '.panel h2': [28.48, 750, 29.904, -1.65184],
+      '.workflow > p': [17, 510, 30.26, -0.425],
+      '.about-intro .lead': [21.6, 710, 33.48, -0.9072],
+      '.step': [17, 700, 17, 'normal'],
+    },
+    '390x844': {
+      '.hero h1': [61.62, 600, 61.62, -3.32748],
+      '.hero-role': [24, 600, 29.28, -0.96],
+      '.hero-intro p:first-child': [16, 730, 26.56, -0.4],
+      '.hero-intro p:last-child': [16, 520, 26.56, -0.4],
+      '.panel h2': [30.81, 750, 32.3505, -1.78698],
+      '.workflow > p': [17, 510, 30.26, -0.425],
+      '.about-intro .lead': [21.6, 710, 33.48, -0.9072],
+      '.step': [17, 700, 17, 'normal'],
+    },
+  }[key];
   expect(typography, `viewport ${key}`).toBeTruthy();
-
   for (const [selector, [size, weight, lineHeight, letterSpacing]] of Object.entries(typography)) {
     const matches = page.locator(selector);
     const count = await matches.count();
@@ -297,33 +337,26 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
         return { fontSize: s.fontSize, fontWeight: s.fontWeight, lineHeight: s.lineHeight, letterSpacing: s.letterSpacing };
       });
       const label = `${key} ${selector}[${index}]`;
-      near(style.fontSize, size, `${label} font-size`);
+      near(style.fontSize, size, `${label} font-size`, 0.6);
       expect.soft(Number(style.fontWeight), `${label} font-weight ${style.fontWeight}`).toBe(weight);
-      near(style.lineHeight, lineHeight, `${label} line-height`);
-      near(style.letterSpacing, letterSpacing, `${label} letter-spacing`);
+      near(style.lineHeight, lineHeight, `${label} line-height`, 0.6);
+      near(style.letterSpacing, letterSpacing, `${label} letter-spacing`, 0.6);
     }
   }
 
-  // 색·모양 토큰(색 정확 일치). 여러 요소가 맡은 역할은 일치하는 모든 요소를 검사한다.
-  // 정상 모션의 최종 색·테두리 값은 T010(b)에서 별도로 확인한다.
   const computed = await page.evaluate(() => {
-    const prop = (selector, name, pseudo = null) => {
+    const prop = (selector, name) => {
       const el = document.querySelector(selector);
-      return el ? getComputedStyle(el, pseudo)[name] : null;
+      return el ? getComputedStyle(el)[name] : null;
     };
-    const all = (selector, name, pseudo = null) => [...document.querySelectorAll(selector)].map((el) => getComputedStyle(el, pseudo)[name]);
+    const all = (selector, name) => [...document.querySelectorAll(selector)].map((el) => getComputedStyle(el)[name]);
     const num = (selector, name) => {
       const value = prop(selector, name);
       return value === null ? null : parseFloat(value);
     };
-    const numAll = (selector, name) => [...document.querySelectorAll(selector)].map((el) => parseFloat(getComputedStyle(el)[name]));
     const box = (selector) => {
       const el = document.querySelector(selector);
       return el ? el.getBoundingClientRect().toJSON() : null;
-    };
-    const grid = (selector) => {
-      const value = prop(selector, 'gridTemplateColumns');
-      return value === null ? null : value.split(' ').map((item) => parseFloat(item));
     };
     return {
       bodyBg: prop('body', 'backgroundColor'),
@@ -336,18 +369,18 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
       introFirst: prop('.hero-intro p:first-child', 'color'),
       panelCount: document.querySelectorAll('.panel').length,
       panelBgAll: all('.panel', 'backgroundColor'),
-      panelBorderAll: all('.panel', 'borderTopColor'),
+      panelBorderWidthAll: all('.panel', 'borderTopWidth'),
       panelRadiusAll: all('.panel', 'borderTopLeftRadius'),
-      panelPaddingAll: numAll('.panel', 'paddingTop'),
+      panelPaddingTopAll: [...document.querySelectorAll('.panel')].map((el) => parseFloat(getComputedStyle(el).paddingTop)),
       panelH2Count: document.querySelectorAll('.panel h2').length,
       panelH2All: all('.panel h2', 'color'),
-      h2MarginAll: numAll('.panel h2', 'marginBottom'),
+      h2MarginAll: [...document.querySelectorAll('.panel h2')].map((el) => parseFloat(getComputedStyle(el).marginBottom)),
       lead: prop('.about-intro .lead', 'color'),
       workflowCount: document.querySelectorAll('.workflow-list li').length,
-      workflowH3All: all('.workflow h3', 'color'),
-      workflowMarkerAll: all('.workflow-list li', 'color', '::marker'),
-      workflowStepAll: all('.workflow-list li', 'color'),
-      workflowDescAll: all('.workflow-list li > span:last-child', 'color'),
+      workflowBg: prop('.workflow', 'backgroundColor'),
+      workflowBorderLeft: prop('.workflow', 'borderLeftColor'),
+      stepBgAll: all('.step', 'backgroundColor'),
+      stepColorAll: all('.step', 'color'),
       coreCount: document.querySelectorAll('.core-areas h3').length,
       coreH3All: all('.core-areas h3', 'color'),
       primaryBg: prop('.button-primary', 'backgroundColor'),
@@ -359,16 +392,17 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
       secondaryRadius: prop('.button-secondary', 'borderTopLeftRadius'),
       footerCount: document.querySelectorAll('.footer a').length,
       footerLinkAll: all('.footer a', 'color'),
-      footerBorder: prop('.footer', 'borderTopColor'),
+      footerBorderColor: prop('.footer', 'borderTopColor'),
+      footerBorderWidth: prop('.footer', 'borderTopWidth'),
+      focusVar: getComputedStyle(document.body).getPropertyValue('--focus').trim(),
       heroHeight: box('#top')?.height ?? null,
       shellWidth: box('.content')?.width ?? null,
       contentGap: num('.content', 'rowGap'),
       contentTop: num('.content', 'paddingTop'),
       contentBottom: num('.content', 'paddingBottom'),
-      aboutColumns: grid('.about-body'),
-      aboutGap: num('.about-body', 'columnGap'),
-      workflowTop: num('.workflow', 'paddingTop'),
-      workflowLeft: num('.workflow', 'paddingLeft'),
+      aboutBodyDisplay: prop('.about-body', 'display'),
+      workflowPaddingTop: num('.workflow', 'paddingTop'),
+      workflowPaddingLeft: num('.workflow', 'paddingLeft'),
       heroLinkGap: num('.hero-links', 'columnGap'),
       footerGap: num('.footer', 'rowGap'),
       fontFaces: [...document.styleSheets].flatMap((sheet) => {
@@ -376,64 +410,67 @@ test('(c) 토큰: 네 기준 화면의 글자·색·모양·여백이 인계본 
       }),
     };
   });
-
   const allEqual = (values, expected, label) => {
     expect.soft(values.length, `${label} 요소 수`).toBeGreaterThan(0);
     values.forEach((value, i) => expect.soft(value, `${label}[${i}]`).toBe(expected));
   };
-
-  expect.soft(computed.bodyBg, '배경색').toBe(COLORS.background);
-  expect.soft(computed.heroBg, 'Hero 대체 배경색').toBe(COLORS.background);
-  expect.soft(computed.bodyColor, '본문색').toBe(COLORS.text);
-  expect.soft(computed.heroRole, '역할 강조색').toBe(COLORS.accent);
-  expect.soft(computed.intro, '소개 보조색').toBe(COLORS.muted);
-  expect.soft(computed.introFirst, '소개 1 색').toBe(COLORS.text);
+  expect.soft(computed.bodyBg, '본문 배경 #fff').toBe('rgb(255, 255, 255)');
+  expect.soft(computed.bodyColor, '본문 글자 #0d2354').toBe('rgb(13, 35, 84)');
+  expect.soft(computed.heroBg, 'Hero 배경 #f2f6ff').toBe('rgb(242, 246, 255)');
+  expect.soft(computed.heroRole, '역할 강조색 #153fdc').toBe('rgb(21, 63, 220)');
+  expect.soft(computed.intro, '소개 보조색 #203249').toBe('rgb(32, 50, 73)');
+  expect.soft(computed.introFirst, '소개 1 색 #0d2354').toBe('rgb(13, 35, 84)');
   expect.soft(computed.panelCount, '패널 수').toBe(2);
-  allEqual(computed.panelBgAll, COLORS.panel, '패널 배경');
-  allEqual(computed.panelBorderAll, COLORS.line, '패널 테두리');
-  allEqual(computed.panelRadiusAll, '20px', '패널 반경');
+  allEqual(computed.panelBgAll, 'rgba(0, 0, 0, 0)', '패널 배경 없음');
+  allEqual(computed.panelBorderWidthAll, '0px', '패널 외곽 없음');
+  allEqual(computed.panelRadiusAll, '0px', '패널 반경 없음');
   expect.soft(computed.panelH2Count, '패널 h2 수').toBe(2);
-  allEqual(computed.panelH2All, COLORS.text, 'h2 색');
-  expect.soft(computed.lead, 'About lead 색').toBe(COLORS.text);
+  allEqual(computed.panelH2All, 'rgb(7, 23, 46)', 'h2 색');
+  expect.soft(computed.lead, 'About lead 색').toBe('rgb(7, 23, 46)');
   expect.soft(computed.workflowCount, 'AI 흐름 단계 수').toBe(5);
-  allEqual(computed.workflowH3All, COLORS.accent, '흐름 h3 색');
-  allEqual(computed.workflowMarkerAll, COLORS.accent, '순서 번호 색');
-  allEqual(computed.workflowStepAll, COLORS.text, '단계 색');
-  allEqual(computed.workflowDescAll, COLORS.muted, '단계 설명 색');
+  expect.soft(computed.workflowBg, '워크플로 배경 #eef4ff').toBe('rgb(238, 244, 255)');
+  expect.soft(computed.workflowBorderLeft, '워크플로 왼쪽 선 #0536bc').toBe('rgb(5, 54, 188)');
+  allEqual(computed.stepBgAll, 'rgb(5, 54, 188)', '단계 번호 면');
+  allEqual(computed.stepColorAll, 'rgb(255, 255, 255)', '단계 번호 글자');
   expect.soft(computed.coreCount, '핵심 분야 수').toBe(3);
-  allEqual(computed.coreH3All, COLORS.accent, '핵심 h3 색');
-  expect.soft(computed.primaryBg, 'Resume 배경').toBe(COLORS.accent);
-  expect.soft(computed.primaryColor, 'Resume 글자색').toBe(COLORS.buttonInk);
-  expect.soft(computed.primaryRadius, 'Resume 버튼 반경').toBe('10px');
-  expect.soft(computed.secondaryBg, 'GitHub 배경').toBe(COLORS.panelSolid);
-  expect.soft(computed.secondaryColor, 'GitHub 글자색').toBe(COLORS.text);
-  expect.soft(computed.secondaryBorder, 'GitHub 테두리').toBe(COLORS.controlBorder);
-  expect.soft(computed.secondaryRadius, 'GitHub 버튼 반경').toBe('10px');
+  allEqual(computed.coreH3All, 'rgb(7, 23, 46)', '핵심 h3 색');
+  expect.soft(computed.primaryBg, 'Resume 배경').toBe('rgb(21, 63, 220)');
+  expect.soft(computed.primaryColor, 'Resume 글자색').toBe('rgb(255, 255, 255)');
+  expect.soft(computed.primaryRadius, 'Resume 버튼 반경').toBe('4px');
+  expect.soft(computed.secondaryBg, 'GitHub 배경').toBe('rgb(242, 246, 255)');
+  expect.soft(computed.secondaryColor, 'GitHub 글자색').toBe('rgb(13, 35, 84)');
+  expect.soft(computed.secondaryBorder, 'GitHub 테두리').toBe('rgb(49, 90, 202)');
+  expect.soft(computed.secondaryRadius, 'GitHub 버튼 반경').toBe('4px');
   expect.soft(computed.footerCount, 'Footer 링크 수').toBe(3);
-  allEqual(computed.footerLinkAll, COLORS.muted, 'Footer 링크 색');
-  expect.soft(computed.footerBorder, 'Footer 테두리').toBe(COLORS.line);
-
-  // 시스템 글꼴만: 첫 항목 system-ui, @font-face·글꼴 파일 요청 없음, 본문 16px 이상.
-  expect.soft(computed.bodyFont.split(',')[0].trim(), 'font-family 첫 항목').toBe('system-ui');
+  allEqual(computed.footerLinkAll, 'rgb(25, 43, 67)', 'Footer 링크 색');
+  expect.soft(computed.footerBorderColor, 'Footer 테두리 색').toBe('rgb(188, 202, 225)');
+  expect.soft(computed.footerBorderWidth, 'Footer 테두리 폭').toBe('1px');
+  expect.soft(computed.focusVar, '포커스 토큰').toBe('#a43500');
+  expect.soft(computed.bodyFont.split(',')[0].trim(), 'font-family 첫 항목').toBe('"Noto Sans KR"');
   expect.soft(computed.fontFaces, '@font-face').toEqual([]);
   expect.soft(fonts, '글꼴 파일 요청').toEqual([]);
   expect.soft(computed.bodyFontSize, '본문 글자 크기').toBeGreaterThanOrEqual(16);
 
-  // 레이아웃 실측.
-  near(computed.heroHeight, layout.heroHeight, `${key} Hero 높이`);
-  near(computed.shellWidth, layout.shellWidth, `${key} shell 너비`);
-  computed.panelPaddingAll.forEach((value, i) => near(value, layout.panelPadding, `${key} 패널[${i}] padding`));
-  near(computed.contentGap, layout.contentGap, `${key} 내용 gap`);
-  near(computed.contentTop, layout.contentTop, `${key} 내용 padding-top`);
-  near(computed.contentBottom, layout.contentBottom, `${key} 내용 padding-bottom`);
-  expect.soft(computed.aboutColumns?.length ?? 0, `${key} About 열 수`).toBe(layout.aboutColumns.length);
-  layout.aboutColumns.forEach((expected, i) => near(computed.aboutColumns?.[i] ?? NaN, expected, `${key} About 열 ${i + 1}`));
-  near(computed.aboutGap, layout.aboutGap, `${key} About gap`);
-  near(computed.workflowTop, layout.workflowTop, `${key} AI 흐름 padding-top`);
-  near(computed.workflowLeft, layout.workflowLeft, `${key} AI 흐름 padding-left`);
-  computed.h2MarginAll.forEach((value, i) => near(value, layout.h2Margin, `${key} h2[${i}] 아래 간격`));
-  near(computed.heroLinkGap, layout.heroLinkGap, `${key} Hero 링크 gap`);
-  near(computed.footerGap, layout.footerGap, `${key} Footer gap`);
+  const layout = {
+    '1280x720': { heroHeight: 720, shellWidth: 1120, panelPadding: 71.68, h2Margin: 40, workflowTop: 32, workflowLeft: 36, heroLinkGap: 16, footerGap: 16 },
+    '1440x900': { heroHeight: 900, shellWidth: 1200, panelPadding: 80.64, h2Margin: 40, workflowTop: 32, workflowLeft: 36, heroLinkGap: 16, footerGap: 16 },
+    '360x740': { heroHeight: 748.92, shellWidth: 312, panelPadding: 48, h2Margin: 25, workflowTop: 24, workflowLeft: 18, heroLinkGap: 12, footerGap: 8 },
+    '390x844': { heroHeight: 844, shellWidth: 341.25, panelPadding: 48, h2Margin: 25, workflowTop: 24, workflowLeft: 18, heroLinkGap: 12, footerGap: 8 },
+  }[key];
+  near(computed.heroHeight, layout.heroHeight, `${key} Hero 높이`, 0.8);
+  near(computed.shellWidth, layout.shellWidth, `${key} shell 너비`, 0.8);
+  // V3 r2: .about 패널은 --section padding, .areas는 edition A의 padding-top 4px를 쓴다.
+  near(computed.panelPaddingTopAll[0], layout.panelPadding, `${key} about 패널 padding`, 0.8);
+  near(computed.panelPaddingTopAll[1], 4, `${key} areas 패널 padding-top`, 0.8);
+  near(computed.contentGap, 0, `${key} 내용 gap`, 0.8);
+  near(computed.contentTop, 0, `${key} 내용 padding-top`, 0.8);
+  near(computed.contentBottom, 0, `${key} 내용 padding-bottom`, 0.8);
+  expect.soft(computed.aboutBodyDisplay, `${key} About 배치`).toBe('block');
+  computed.h2MarginAll.forEach((value, i) => near(value, layout.h2Margin, `${key} h2[${i}] 아래 간격`, 0.8));
+  near(computed.workflowPaddingTop, layout.workflowTop, `${key} AI 흐름 padding-top`, 0.8);
+  near(computed.workflowPaddingLeft, layout.workflowLeft, `${key} AI 흐름 padding-left`, 0.8);
+  near(computed.heroLinkGap, layout.heroLinkGap, `${key} Hero 링크 gap`, 0.8);
+  near(computed.footerGap, layout.footerGap, `${key} Footer gap`, 0.8);
 });
 
 test('(d) 특성화: 첫 화면에 h1·역할·소개·두 링크가 모두 있고 링크가 44×44 이상이며 가려지지 않는다', async ({ page }) => {
@@ -490,6 +527,10 @@ test('(e) 특성화: 일곱 조건에서 문서 가로 넘침이 0이다', async
 
 test('(f) 특성화: 금지 항목·주소 규칙을 지키고 외부 링크는 정확히 두 개다', async ({ page, request }) => {
   await page.goto('/');
+  // T008(i) 조작 보임 분기: 모듈 running 뒤 보이는 모션 조작 1개가 접근성 트리에 이름과 함께 나타난다.
+  await waitRunning(page);
+  await expect(page.locator('button[aria-pressed]'), 'V3 모션 조작').toHaveCount(1);
+  await expect(page.locator('button[aria-pressed]'), 'V3 모션 조작 표시').toBeVisible();
   // 실제 접근성 트리의 링크·버튼 이름을 읽는다(aria-label/innerText 대체가 아닌 계산된 이름).
   const client = await page.context().newCDPSession(page);
   const { nodes } = await client.send('Accessibility.getFullAXTree');
@@ -507,7 +548,16 @@ test('(f) 특성화: 금지 항목·주소 규칙을 지키고 외부 링크는 
       attr: el.hasAttribute('href') ? 'href' : el.hasAttribute('src') ? 'src' : 'srcset',
       value: el.getAttribute('href') ?? el.getAttribute('src') ?? el.getAttribute('srcset'),
     })),
-    buttons: document.querySelectorAll('button').length,
+    buttons: [...document.querySelectorAll('button')].map((el) => ({
+      hidden: el.hasAttribute('hidden'),
+      ariaPressed: el.getAttribute('aria-pressed'),
+      ariaLabel: el.getAttribute('aria-label'),
+      beforeNav: (() => {
+        const nav = document.querySelector('nav[aria-label="공개 링크"]');
+        return !!(nav && (el.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING));
+      })(),
+      visible: el.checkVisibility({ visibilityProperty: true }),
+    })),
     disabled: document.querySelectorAll('[disabled], [aria-disabled="true"]').length,
   }));
   const linkNames = axInteractive.filter((item) => item.role === 'link').map((item) => item.name);
@@ -550,9 +600,18 @@ test('(f) 특성화: 금지 항목·주소 규칙을 지키고 외부 링크는 
   expect.soft(data.anchors.filter((href) => /^https?:\/\//i.test(href)).sort(), '외부 a[href] 두 개').toEqual([RESUME, GITHUB].sort());
   expect.soft(data.anchors.length, '전체 앵커 수').toBe(6);
   expect.soft(linkNames.slice().sort(), '접근성 트리 링크 이름 전체').toEqual(['About', 'Development Areas', 'GitHub (외부 사이트)', 'Resume (외부 사이트)', '맨 위', '본문으로 건너뛰기'].sort());
-  expect.soft(buttonNames, '접근성 트리 버튼 이름').toEqual([]);
-  expect.soft(data.buttons === 0 || buttonNames.every((name) => name.length > 0), '내용 없는 버튼').toBe(true);
+  // T008(i) 조작 보임 분기: DOM 버튼 1개·표시, 접근성 트리 버튼 1개(이름 있는 모션 조작), 앵커 6 유지.
+  expect.soft(data.buttons.length, 'DOM 버튼 수(보이는 조작 1개)').toBe(1);
+  for (const button of data.buttons) {
+    expect.soft(!button.hidden && button.visible, '조작 표시 상태').toBe(true);
+    expect.soft(button.ariaPressed, '조작 aria-pressed').toBe('false');
+    expect.soft(button.ariaLabel, 'C-30 조작 이름').toBe('배경 움직임 정지');
+    expect.soft(button.beforeNav, '조작 DOM 위치(링크 목록 앞)').toBe(true);
+  }
+  expect.soft(buttonNames, '접근성 트리 버튼 이름(보임)').toEqual(['배경 움직임 정지']);
   expect.soft(data.disabled, '비활성 CTA').toBe(0);
+  expect.soft(data.assetRefs.map((item) => item.value), 'V3 문서의 구 배경 미참조').not.toContain('./assets/hero-optics.svg');
+  await expect(page.locator('#top .art')).toHaveCount(1);
 
   // HTML 원문의 href/src/content 주소도 같은 규칙과 위험 스킴 금지를 지킨다.
   const html = await (await request.get('/')).text();

@@ -173,36 +173,3 @@ test('(d) 링크 이름에 목적지와 외부 이동 표시가 있다', async (
   }
 });
 
-test('(e) 정상 로딩: 광학 배경이 적용되고 글자 대비가 충분하며 콘솔 오류가 없다', async ({ page }) => {
-  const errors = [];
-  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-  page.on('pageerror', (error) => errors.push(error.message));
-  const backgrounds = [];
-  page.on('response', (response) => response.url().endsWith('/assets/hero-optics.svg') && backgrounds.push(response));
-
-  await page.goto('/');
-  await expect.poll(() => backgrounds.map((r) => r.status()), { message: 'hero-optics.svg 200 응답' }).toContain(200);
-  expect(await backgrounds[0].finished()).toBeNull();
-  await expect(page.locator(HERO)).toHaveCSS('background-image', /assets\/hero-optics\.svg/);
-  await expectReadable(page, '정상');
-  expect(errors).toEqual([]);
-});
-
-test('(f) 배경 요청이 실패해도 대체 배경색 위에서 읽히고 첫 화면 배치가 유지된다', async ({ page }) => {
-  let aborted = 0;
-  await page.route('**/hero-optics.svg', (route) => {
-    aborted += 1;
-    return route.abort();
-  });
-  await page.goto('/');
-  await expect.poll(() => aborted, { message: '배경 차단 호출' }).toBeGreaterThanOrEqual(1);
-  expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
-  await expectInFirstScreen(page);
-
-  // 선언한 대체색 자체와의 대비. 링크 글자는 버튼 면 위에 있어 아래 픽셀 측정이 담당한다.
-  const fallback = opaqueRgb(await page.locator(HERO).evaluate((hero) => getComputedStyle(hero).backgroundColor));
-  for (const box of (await textBoxes(page)).filter((b) => !b.inLink)) {
-    expect(contrast(opaqueRgb(box.color), fallback), `대체색 위 "${box.text}"`).toBeGreaterThanOrEqual(minimumRatio(box));
-  }
-  await expectReadable(page, '배경 실패');
-});

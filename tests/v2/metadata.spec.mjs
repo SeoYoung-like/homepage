@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
+import { createTestContext } from '../v3/helpers/context-mode.mjs';
 
 // V2 메타데이터·공유 미리보기 검사(FR-010·FR-012·FR-003, US3, SC-006).
-// 기대 문구는 디자인 인계 v2.1(design.md) 메타데이터 표에서 가져온 고정 상수다.
+// 기대 문구는 디자인 인계 v2.1(design.md) 메타데이터 표에서 가져온 고정 상수다. 대체 텍스트는 V3 공유 이미지에 맞췄다(D-22 r4).
 
 const BASE = 'https://seoyoung-like.github.io/blueseo-homepage/';
 const TITLE = 'BlueSEO · AI-Native Developer';
 const DESCRIPTION =
   '웹 크롤링·Python·AI/AX에 특화된 AI-Native Developer BlueSEO입니다. 풀스택·모바일·GUI 앱 개발부터 배포·운영까지 수행합니다.';
-const OG_ALT = '짙은 남색의 광학 격자와 렌즈 배경에 BlueSEO, AI-Native Developer 문구가 있습니다.';
+const OG_ALT = '밝은 모눈 배경에 BlueSEO, AI-Native Developer 문구와 세 층으로 나뉜 파란 AI 칩 그림이 있습니다.';
 const SHARE_IMAGE = /^https:\/\/seoyoung-like\.github\.io\/blueseo-homepage\/assets\/og-image\.([0-9a-f]{12})\.png$/;
 
 const FORBIDDEN = [/blog/i, /tools/i, /준비\s*중/, /coming\s*soon/i, /\bTBD\b/];
@@ -127,7 +128,7 @@ test('(b) 공유 이미지는 200·PNG·1200×630·300 KB 이하·지문 일치�
 });
 
 test('(c) 첫 탐색은 공유 이미지·절대 주소를 요청하지 않고, 이관된 V1 자산 검사도 통과한다', async ({ browser, baseURL }, testInfo) => {
-  const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport });
+  const context = await createTestContext(browser, testInfo, { mode: 'motion', baseURL });
   const page = await context.newPage();
   const requests = [];
   const failed = [];
@@ -150,13 +151,14 @@ test('(c) 첫 탐색은 공유 이미지·절대 주소를 요청하지 않고, 
   expect.soft(shareRequests, '첫 탐색 공유 이미지 요청').toEqual([]);
   expect.soft(absoluteRequests, '첫 탐색 절대 주소 요청').toEqual([]);
   expect.soft(failed, '첫 탐색 4xx').toEqual([]);
-  expect.soft(assetRefs, 'canonical 제외 자산 목록').toEqual(expect.arrayContaining(['./brand.png', './assets/hero-optics.svg']));
+  expect.soft(assetRefs, 'canonical 제외 자산 목록').toEqual(expect.arrayContaining(['./brand.png', href]));
+  expect.soft(assetRefs, 'V3 문서의 구 배경 미참조').not.toContain('./assets/hero-optics.svg');
   await context.close();
 });
 
 test('(d) 특성화: lang="ko"·theme-color·favicon ./brand.png', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#071322');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f2f6ff');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', './brand.png');
 });

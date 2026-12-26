@@ -2,7 +2,8 @@
   "name": "blueseo-homepage",
   "private": true,
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "build:v3": "node scripts/fingerprint-v3.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1"

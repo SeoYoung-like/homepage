@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
+import { createTestContext } from '../v3/helpers/context-mode.mjs';
+import { holdMotion, releaseMotion } from '../v3/helpers/hold-motion.mjs';
+import { waitRunning } from '../v3/helpers/wait-state.mjs';
 
 // CSS 파일 이름의 지문: 커밋(LF) 내용의 SHA-256 앞 12자리. CRLF로 체크아웃한 작업본도 같은 값이 나와야 한다.
 const cssVersion = (css) => createHash('sha256').update(css.replace(/\r\n/g, '\n')).digest('hex').slice(0, 12);
@@ -7,14 +10,15 @@ const fingerprinted = (css) => `site.${cssVersion(css)}.css`;
 // V1 HTML이 실제로 가리키는 stylesheet. 파일 이름을 검사에 적어 두지 않는다.
 const stylesheetHref = (html) => html.match(/<link rel="stylesheet" href="([^"]*)">/)?.[1];
 
-// 건너뛰기 → Resume → GitHub → Footer 탐색 3개
+// T008(i) 조작 보임 분기: 건너뛰기 → 모션 조작 → Resume → GitHub → Footer 탐색 3개
 const TAB_ORDER = [
-  '#main',
-  'https://seoyoung-like.github.io/blueseo-resume/',
-  'https://github.com/SeoYoung-like',
-  '#top',
-  '#about',
-  '#areas',
+  { label: '건너뛰기', href: '#main' },
+  { label: '모션 조작', button: true },
+  { label: 'Resume', href: 'https://seoyoung-like.github.io/blueseo-resume/' },
+  { label: 'GitHub', href: 'https://github.com/SeoYoung-like' },
+  { label: '맨 위', href: '#top' },
+  { label: 'About', href: '#about' },
+  { label: 'Development Areas', href: '#areas' },
 ];
 
 const channel = (value) => {
@@ -38,8 +42,12 @@ const focused = (page) =>
     const style = getComputedStyle(element);
     const { left, top, right, bottom } = element.getBoundingClientRect();
     return {
+      tag: element.tagName,
       href: element.getAttribute('href'),
-      name: element.textContent.replace(/\(.*$/s, '').trim(),
+      ariaLabel: element.getAttribute('aria-label'),
+      ariaPressed: element.getAttribute('aria-pressed'),
+      className: typeof element.className === 'string' ? element.className : '',
+      name: element.getAttribute('aria-label') ?? element.textContent.replace(/\(.*$/s, '').trim(),
       focusVisible: element.matches(':focus-visible'),
       style: style.outlineStyle,
       width: parseFloat(style.outlineWidth),
@@ -84,15 +92,26 @@ const surfaces = async (page) => {
 // 자리이고, 투명 화면의 같은 자리가 그 뒤 배경이다. 배경이 outline 색과 비슷한 곳도 빠지지 않는다.
 // 계산 스타일이 맞아도 다른 요소에 덮이거나 잘리면 사용자에게는 보이지 않으므로 여기서 0이 된다.
 async function paintedRing(page) {
+  // T008(i): 이동 칩(WAAPI)이 초점 링 픽셀 비교를 흔들지 않도록 촬영 동안 정지 조작으로 멈추고, 끝나면 다시 재생한다.
+  // 밖에서 pause()하면 촬영이 1,000 ms를 넘을 때 제품이 오류로 보고 조작을 숨겨 포커스가 옮겨 간다.
+  // 조작은 보이는 채로 남고 세 장 모두 같은 모습이라 링 비교에 영향이 없다.
+  await waitFocusSettled(page);
+  await holdMotion(page);
   const shotWith = async (color) => {
     // 스크린샷 샘플 사이에도 포커스·스크롤이 움직이지 않은 상태에서 찍는다.
-    await waitFocusSettled(page);
     const tag = await page.addStyleTag({ content: `:focus-visible { outline-color: ${color} !important; }` });
-    const png = (await page.screenshot({ scale: 'css', animations: 'disabled' })).toString('base64');
+    // T008(i): WAAPI 이동판은 검사가 직접 정지한다. 스크린샷의 animations:'disabled'는 무한 WAAPI를 취소·재생해
+    // 링 픽셀 비교를 흔들므로 허용 모드로 찍는다(CSS 전환·애니메이션은 제품에 없음).
+    const png = (await page.screenshot({ scale: 'css', animations: 'allow' })).toString('base64');
     await tag.evaluate((node) => node.remove());
     return png;
   };
-  const sources = [await shotWith('transparent'), await shotWith('#000'), await shotWith('#fff')];
+  let sources;
+  try {
+    sources = [await shotWith('transparent'), await shotWith('#000'), await shotWith('#fff')];
+  } finally {
+    await releaseMotion(page);
+  }
   return page.evaluate(async (pngs) => {
     const [bare, black, white] = await Promise.all(pngs.map(async (png) => {
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
@@ -119,8 +138,14 @@ async function paintedRing(page) {
   }, sources);
 }
 
-test('(a) 키보드 순서의 모든 링크에 2px 이상의 실선 포커스가 배경 대비 3:1 이상으로 보인다', async ({ page }) => {
+test('(a) 키보드 순서의 모든 링크와 보이는 모션 조작에 2px 이상의 실선 포커스가 배경 대비 3:1 이상으로 보인다', async ({ page }) => {
   await page.goto('/');
+  // T008(i) 조작 보임 분기: 모듈이 running에 도달하면 조작이 보이고 Tab 순서에 +1로 들어간다.
+  await waitRunning(page);
+  const button = page.locator('button[aria-pressed]');
+  await expect(button, 'V3 모션 조작').toHaveCount(1);
+  await expect(button, 'V3 모션 조작 표시').toBeVisible();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
   const backgrounds = await surfaces(page);
   const { width, height } = page.viewportSize();
 
@@ -128,7 +153,13 @@ test('(a) 키보드 순서의 모든 링크에 2px 이상의 실선 포커스가
     await page.keyboard.press('Tab');
     await waitFocusSettled(page);
     const link = await focused(page);
-    expect(link.href, 'Tab 순서').toBe(expected);
+    if (expected.button) {
+      expect.soft(link.tag, 'Tab 순서 모션 조작').toBe('BUTTON');
+      expect.soft(link.ariaLabel, 'C-30 조작 이름').toBe('배경 움직임 정지');
+      expect.soft(link.ariaPressed, '조작 초기 상태').toBe('false');
+    } else {
+      expect.soft(link.href, 'Tab 순서').toBe(expected.href);
+    }
     expect.soft(link.focusVisible, `${link.name} :focus-visible`).toBe(true);
     expect.soft(link.style, `${link.name} outline-style`).toBe('solid');
     expect.soft(link.width, `${link.name} outline-width`).toBeGreaterThanOrEqual(2);
@@ -215,9 +246,10 @@ test('(d) 정상 로딩은 콘솔 오류·4xx·외부 요청이 없고 자산 �
   page.on('request', (request) => requests.push(request.url()));
   page.on('requestfailed', (request) => failed.push(`${request.failure()?.errorText} ${request.url()}`));
   page.on('response', (response) => response.status() >= 400 && failed.push(`${response.status()} ${response.url()}`));
-  const background = page.waitForResponse(/hero-optics\.svg$/);
+  // T005(k): 현재 문서는 V3 CSS와 인라인 칩을 쓴다. 구 배경 SVG 응답을 기다리지 않는다.
+  const stylesheetResponse = page.waitForResponse((response) => /\/site\.[0-9a-f]{12}\.css$/.test(new URL(response.url()).pathname));
   await page.goto('/');
-  await (await background).finished();
+  await (await stylesheetResponse).finished();
 
   const html = await (await page.request.get('/')).text();
   const css = await (await page.request.get(new URL(stylesheetHref(html), `${baseURL}/`).href)).text();
@@ -227,8 +259,10 @@ test('(d) 정상 로딩은 콘솔 오류·4xx·외부 요청이 없고 자산 �
     ...[...assetHtml.matchAll(/<(?:link|img|script|source|video|audio|iframe)\b[^>]*?\b(?:href|src)="([^"]*)"/g)].map((m) => m[1]),
     ...[...css.matchAll(/url\(\s*["']?([^"')]+)/g)].map((m) => m[1]),
   ];
-  expect(assets, '원문의 내부 자산').toEqual(expect.arrayContaining(['./brand.png', './assets/hero-optics.svg']));
-  expect.soft(assets, '지문 이름 stylesheet').toContain(`./${fingerprinted(css)}`);
+  expect(assets, '원문의 내부 자산').toEqual(expect.arrayContaining(['./brand.png', `./${fingerprinted(css)}`]));
+  expect.soft(assets, 'V3 문서의 구 배경 미참조').not.toContain('./assets/hero-optics.svg');
+  expect.soft(requests.some((url) => url.includes('hero-optics.svg')), 'V3 문서의 구 배경 미요청').toBe(false);
+  expect.soft(await page.locator('#top .art').count(), '인라인 칩 .art').toBe(1);
 
   const { origin } = new URL(baseURL);
   for (const asset of new Set(assets)) {
@@ -244,28 +278,43 @@ test('(d) 정상 로딩은 콘솔 오류·4xx·외부 요청이 없고 자산 �
   expect(errors, '콘솔 오류').toEqual([]);
 });
 
-test('(e) 캐시 없는 첫 탐색의 본문 합은 500 KB 이하, Hero 배경은 150 KB 이하다', async ({ browser, baseURL }, testInfo) => {
-  const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport });
+test('(e) 캐시 없는 첫 탐색 running 표본의 B-01 ≤150,000 B·B-04 ≤1,000,000 B, Hero 칩 직렬화는 150 KB 이하다', async ({ browser, baseURL }, testInfo) => {
+  // T008(i) 모션 단계: V3 D-08 예산과 running 표본으로 옮긴다. 모듈 응답 1건과 running 도달 뒤 측정한다.
+  const context = await createTestContext(browser, testInfo, { mode: 'motion', baseURL });
   const page = await context.newPage();
   const bodies = [];
   page.on('response', (response) =>
-    bodies.push(response.body().then((body) => [new URL(response.url()).pathname, body.length])));
-  const background = page.waitForResponse(/hero-optics\.svg$/);
+    bodies.push(response.body().then((body) => [new URL(response.url()).pathname, body.length]).catch(() => null)));
   await page.goto('/');
-  await (await background).finished();
+  await waitRunning(page);
+  await page.waitForLoadState('networkidle');
 
-  const sizes = new Map(await Promise.all(bodies));
-  const href = stylesheetHref(await (await context.request.get('/')).text());
+  const sizes = new Map();
+  for (const entry of (await Promise.all(bodies)).filter(Boolean)) {
+    if (!sizes.has(entry[0])) sizes.set(entry[0], entry[1]);
+  }
+  const html = await (await context.request.get('/')).text();
+  const href = stylesheetHref(html);
   const stylesheet = new URL(href, `${baseURL}/`).pathname;
-  expect([...sizes.keys()]).toEqual(expect.arrayContaining(['/', stylesheet, '/assets/hero-optics.svg']));
+  const moduleHref = html.match(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]*)"/i)?.[1] ?? null;
+  const modulePath = moduleHref ? new URL(moduleHref, `${baseURL}/`).pathname : null;
+  expect(moduleHref, 'HTML 모듈 참조').toMatch(/^\.\/assets\/v3\/motion\.[0-9a-f]{12}\.js$/);
+  expect([...sizes.keys()], '첫 탐색 문서·CSS·모듈 응답').toEqual(expect.arrayContaining(['/', stylesheet, ...(modulePath ? [modulePath] : [])]));
+  expect.soft([...sizes.keys()], 'V3 문서의 구 배경 미요청').not.toContain('/assets/hero-optics.svg');
   const css = await (await context.request.get(stylesheet)).text();
   expect.soft(stylesheet, '첫 탐색에서 받은 stylesheet 이름').toBe(`/${fingerprinted(css)}`);
   // 헤드리스는 favicon을 요청하지 않으므로 실제 브라우저 몫을 더해 넉넉하게 센다.
   if (!sizes.has('/brand.png')) sizes.set('/brand.png', (await (await context.request.get('/brand.png')).body()).length);
   const total = [...sizes.values()].reduce((sum, bytes) => sum + bytes, 0);
-  console.log(`(e) ${[...sizes].map(([path, bytes]) => `${path}=${bytes}`).join(' | ')} | 합 ${total} bytes`);
-  expect.soft(sizes.get('/assets/hero-optics.svg'), 'Hero 배경 bytes').toBeLessThanOrEqual(150_000);
-  expect.soft(total, '첫 탐색 본문 합 bytes').toBeLessThanOrEqual(500_000);
+  const artBytes = await page.evaluate(() => {
+    const art = document.querySelector('#top .art');
+    return art ? new TextEncoder().encode(new XMLSerializer().serializeToString(art)).length : null;
+  });
+  console.log(`(e) ${[...sizes].map(([path, bytes]) => `${path}=${bytes}`).join(' | ')} | B-01/B-04 ${total} bytes | 칩 ${artBytes} bytes`);
+  expect.soft(artBytes, 'Hero 인라인 칩 직렬화 bytes').not.toBeNull();
+  expect.soft(artBytes ?? Infinity, 'Hero 인라인 칩 직렬화 bytes').toBeLessThanOrEqual(150_000);
+  expect.soft(total, 'B-01 첫 탐색 running 표본 본문 합 bytes').toBeLessThanOrEqual(150_000);
+  expect.soft(total, 'B-04 첫 탐색 running 표본 본문 합 bytes').toBeLessThanOrEqual(1_000_000);
   await context.close();
 });
 
