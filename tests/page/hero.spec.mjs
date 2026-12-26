@@ -63,61 +63,6 @@ async function expectInFirstScreen(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '가로 스크롤').toBe(true);
 }
 
-const channel = (value) => {
-  const c = value / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-};
-const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-const contrast = (a, b) => {
-  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (high + 0.05) / (low + 0.05);
-};
-// 'rgb(r, g, b)' 또는 'rgba(r, g, b, a)'. 반투명 색은 이 검사가 다루지 않으므로 실패시킨다.
-const opaqueRgb = (css) => {
-  const [r, g, b, alpha = 1] = css.match(/[\d.]+/g).map(Number);
-  expect(alpha, `불투명 색이어야 함: ${css}`).toBe(1);
-  return [r, g, b];
-};
-const minimumRatio = (box) => (box.large ? 3 : 4.5);
-
-// 글자를 투명하게 만든 화면에서 각 글자 상자 뒤의 모든 픽셀 색을 모아, 글자색과 가장 낮은 대비를 잰다.
-async function expectReadable(page, state) {
-  const boxes = await textBoxes(page);
-  const texts = boxes.map((box) => box.text).join(' ');
-  for (const word of ['BlueSEO', 'AI-Native Developer', 'WebCrawling', '배포', 'Resume', 'GitHub']) {
-    expect(texts, `측정 대상에 "${word}"`).toContain(word);
-  }
-  expect(outsideViewport(page, boxes), '화면 밖 글자는 캡처로 잴 수 없음').toEqual([]);
-
-  await page.addStyleTag({ content: `${HERO}, ${HERO} * { color: transparent !important; text-shadow: none !important; }` });
-  const png = (await page.screenshot({ scale: 'css' })).toString('base64');
-  const behind = await page.evaluate(async ({ boxes, png }) => {
-    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
-    const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
-    context.drawImage(image, 0, 0);
-    return boxes.map(({ left, top, right, bottom }) => {
-      const x = Math.floor(left);
-      const y = Math.floor(top);
-      const { data } = context.getImageData(x, y, Math.ceil(right) - x, Math.ceil(bottom) - y);
-      const colors = new Set();
-      for (let i = 0; i < data.length; i += 4) colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
-      return [...colors];
-    });
-  }, { boxes, png });
-
-  const measured = boxes.map((box, i) => {
-    const text = opaqueRgb(box.color);
-    const ratio = Math.min(...behind[i].map((n) => contrast(text, [n >> 16, (n >> 8) & 255, n & 255])));
-    return { ...box, ratio };
-  });
-  const { width, height } = page.viewportSize();
-  const summary = measured.map((m) => `${m.text.slice(0, 10)}=${m.ratio.toFixed(2)}/${minimumRatio(m)}`);
-  console.log(`최저 대비 ${state} ${width}x${height}: ${summary.join(' | ')}`);
-  for (const m of measured) {
-    expect.soft(m.ratio, `${state} "${m.text}" 대비`).toBeGreaterThanOrEqual(minimumRatio(m));
-  }
-}
-
 test('(a) 첫 화면에 정체성 문구와 두 링크가 모두 보이고 링크가 가려지지 않는다', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('AI-Native Developer', { exact: true }), '역할 문구').toBeVisible();

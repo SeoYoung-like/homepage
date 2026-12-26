@@ -1,7 +1,7 @@
-// V3 Hero 칩 모션. 정지 자세로 시작해 load 뒤 두 이동판을 Web Animations로 재생한다.
+// 첫 화면 칩 모션. 정지 자세로 시작해 load 뒤 두 이동판을 Web Animations로 재생한다.
 // 지원 판정, 실패 처리, 설정 전환, 저성능 하강도 여기서 맡는다. 외부 요청·저장소·시험용 훅은 두지 않는다.
 // 밖에서 보는 상태는 <html data-bg data-bg-reason>뿐이다.
-// 주석은 줄을 따로 쓴다. 빌드(scripts/fingerprint-v3.mjs)가 주석 줄과 들여쓰기를 빼고 게시한다.
+// 주석은 줄을 따로 쓴다. 빌드(scripts/build.mjs)가 주석 줄과 들여쓰기를 빼고 게시한다.
 
 const root = document.documentElement;
 const hero = document.querySelector('#top');

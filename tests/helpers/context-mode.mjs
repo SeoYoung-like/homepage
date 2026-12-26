@@ -3,13 +3,6 @@
 // test 수준 설정(test.use / page.emulateMedia / addInitScript)으로 두고, 검사가 직접
 // browser.newContext 를 만들 때도 프로젝트 설정의 화면·모드 조건을 그대로 넘긴다.
 
-export const MODE_TAGS = Object.freeze({
-  COMMON: '두 모드 공통',
-  MOTION: '모션 전용',
-  NOJS: 'JS 비활성 전용',
-  INJECTION: '주입',
-});
-
 export const MODES = Object.freeze(['motion', 'nojs', 'media', 'initScript']);
 
 // 네 기준 화면의 실제 context 조건. 모바일 화면은 P-mobile 에뮬레이션(hasTouch·isMobile·DPR 2/3)을 쓴다.
@@ -18,13 +11,6 @@ export const SCREEN_CONDITIONS = Object.freeze({
   '1440x900': Object.freeze({ isMobile: false, hasTouch: false, deviceScaleFactor: 1, grade: 'Q60' }),
   '360x740': Object.freeze({ isMobile: true, hasTouch: true, deviceScaleFactor: 2, grade: 'Q30' }),
   '390x844': Object.freeze({ isMobile: true, hasTouch: true, deviceScaleFactor: 3, grade: 'Q30' }),
-});
-
-export const MEDIA_PRESETS = Object.freeze({
-  normal: Object.freeze({}),
-  reducedMotion: Object.freeze({ reducedMotion: 'reduce' }),
-  forcedColors: Object.freeze({ forcedColors: 'active' }),
-  reducedAndForced: Object.freeze({ reducedMotion: 'reduce', forcedColors: 'active' }),
 });
 
 // test.use(...) 에 그대로 넘기는 test 수준 모드 설정.

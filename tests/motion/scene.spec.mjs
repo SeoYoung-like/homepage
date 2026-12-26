@@ -17,27 +17,26 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { test, expect } from '@playwright/test';
 import { chromium as playwrightChromium } from 'playwright';
-import { createTestContext, SCREEN_CONDITIONS, buildContextOptions } from './helpers/context-mode.mjs';
-import { holdMotion } from './helpers/hold-motion.mjs';
-import { closeBrowser } from './helpers/motion-lifecycle.mjs';
-import { resizePage } from './helpers/resize-page.mjs';
-import { waitRunning } from './helpers/wait-state.mjs';
+import { createTestContext, SCREEN_CONDITIONS, buildContextOptions } from '../helpers/context-mode.mjs';
+import { holdMotion } from '../helpers/hold-motion.mjs';
+import { closeBrowser } from '../helpers/motion-lifecycle.mjs';
+import { resizePage } from '../helpers/resize-page.mjs';
+import { waitRunning } from '../helpers/wait-state.mjs';
 import {
   addMotionProbe,
   readMotionProbe,
   REFERENCE_FRAMES,
   MOTION_CONTROL,
   matrixTranslateY,
-  parseCssRgb,
   maxChannelDelta,
   productForbiddenListeners,
   sampleScreenshotColors,
   startGzipPagesServer,
-} from './helpers/motion-probe.mjs';
+} from '../helpers/motion-probe.mjs';
 
 // T008 장면(모션) 검사(FR-006·011~014·017, SC-004·006·008·011, D-08·D-15·D-16·D-20·D-23).
 // 사례 (a)~(h)는 tasks.md T008과 r2-motion-state-contract·r6-motion-visual-contract·r6-reference-measurements에서 고정한다.
-// T008(i) 모션 단계 이관은 tests/v1/focus-motion.spec.mjs, tests/v2/motion.spec.mjs, tests/v2/brand-layout.spec.mjs에 있다.
+// T008(i) 모션 단계 이관은 tests/page/의 keyboard-focus, scroll-effects, brand-layout에 있다.
 // T007 제품(모듈 없음)에서는 (a)(b)(c)(d)(e)의 JS 부분·지문 스크립트 JS 확장, (f)가 Red이고 (g)(h)는 특성화다.
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -621,7 +620,7 @@ test('(e) 지문 계약: 잠금·V2 불변, 2지문 일치, 런타임 참조 0, 
   delete pkgWithoutScripts.scripts;
   delete baseWithoutScripts.scripts;
   expect.soft(pkgWithoutScripts, 'package.json 의존성·설정 불변').toEqual(baseWithoutScripts);
-  expect.soft(pkg.scripts?.['build:v3'], 'package.json scripts.build:v3').toBe('node scripts/fingerprint-v3.mjs');
+  expect.soft(pkg.scripts?.['build'], 'package.json scripts.build').toBe('node scripts/build.mjs');
   const lock = readFileSync(resolve(ROOT, 'package-lock.json'));
   const baseLock = execFileSync('git', ['show', `${BASELINE}:package-lock.json`], { cwd: ROOT });
   expect.soft(sha256(gitComparable(lock, 'package-lock.json')), 'package-lock.json 불변(특성화)').toBe(sha256(gitComparable(baseLock, 'package-lock.json')));
@@ -643,8 +642,8 @@ test('(e) 지문 계약: 잠금·V2 불변, 2지문 일치, 런타임 참조 0, 
   const cssMatch = html.match(CSS_LINK);
   expect.soft(cssMatch?.[1], 'HTML stylesheet 참조 1개').toMatch(/^\.\/site\.[0-9a-f]{12}\.css$/);
 
-  const sourceCssPath = resolve(ROOT, 'src/v3/site.css');
-  const sourceJsPath = resolve(ROOT, 'src/v3/motion.js');
+  const sourceCssPath = resolve(ROOT, 'src/site.css');
+  const sourceJsPath = resolve(ROOT, 'src/motion.js');
   const cssSource = readFileSync(sourceCssPath, 'utf8').replaceAll('\r\n', '\n');
   const cssFp = lfFingerprint(Buffer.from(cssSource, 'utf8'));
   expect.soft(cssMatch?.[2], 'CSS 지문 = 원본 LF SHA-256 앞 12자리').toBe(cssFp);
@@ -659,7 +658,7 @@ test('(e) 지문 계약: 잠금·V2 불변, 2지문 일치, 런타임 참조 0, 
   }
 
   const jsExists = existsSync(sourceJsPath);
-  expect.soft(jsExists, 'src/v3/motion.js 존재').toBe(true);
+  expect.soft(jsExists, 'src/motion.js 존재').toBe(true);
   let jsSource = null;
   let jsPublished = null;
   let jsFp = null;
@@ -684,23 +683,23 @@ test('(e) 지문 계약: 잠금·V2 불변, 2지문 일치, 런타임 참조 0, 
   }
 
   // T008(e) JS 지문 스크립트 확장: CSS·JS 지문 생성·HTML 참조 갱신·결정성·원본 변경·이전 생성물 삭제·V2/lock 불변.
-  const scriptPath = resolve(ROOT, 'scripts/fingerprint-v3.mjs');
+  const scriptPath = resolve(ROOT, 'scripts/build.mjs');
   const temp = mkdtempSync(join(tmpdir(), 'v3-fp-js-'));
   try {
-    mkdirSync(join(temp, 'src/v3'), { recursive: true });
+    mkdirSync(join(temp, 'src'), { recursive: true });
     mkdirSync(join(temp, 'docs/assets/v3'), { recursive: true });
     mkdirSync(join(temp, 'scripts'), { recursive: true });
-    cpSync(sourceCssPath, join(temp, 'src/v3/site.css'));
-    if (jsExists) cpSync(sourceJsPath, join(temp, 'src/v3/motion.js'));
+    cpSync(sourceCssPath, join(temp, 'src/site.css'));
+    if (jsExists) cpSync(sourceJsPath, join(temp, 'src/motion.js'));
     cpSync(resolve(ROOT, 'docs'), join(temp, 'docs'), { recursive: true });
-    cpSync(scriptPath, join(temp, 'scripts/fingerprint-v3.mjs'));
+    cpSync(scriptPath, join(temp, 'scripts/build.mjs'));
     cpSync(resolve(ROOT, 'package.json'), join(temp, 'package.json'));
     cpSync(resolve(ROOT, 'package-lock.json'), join(temp, 'package-lock.json'));
     const legacyBefore = Object.fromEntries(LEGACY.map((path) => [path, sha256(readFileSync(join(temp, 'docs', path)))]));
     const lockBefore = sha256(readFileSync(join(temp, 'package-lock.json')));
     writeFileSync(join(temp, 'docs/site.aaaaaaaaaaaa.css'), 'stale css\n');
     writeFileSync(join(temp, 'docs/assets/v3/motion.aaaaaaaaaaaa.js'), 'stale js\n');
-    const run = () => execFileSync(process.execPath, [join(temp, 'scripts/fingerprint-v3.mjs')], { cwd: temp, encoding: 'utf8' });
+    const run = () => execFileSync(process.execPath, [join(temp, 'scripts/build.mjs')], { cwd: temp, encoding: 'utf8' });
 
     run();
     if (jsExists) {
@@ -725,7 +724,7 @@ test('(e) 지문 계약: 잠금·V2 불변, 2지문 일치, 런타임 참조 0, 
       expect.soft(readFileSync(join(temp, `docs/assets/v3/motion.${jsFp}.js`)).equals(once.js), '두 번 실행 JS 동일').toBe(true);
 
       // 주석과 들여쓰기만 바꾸면 게시 바이트도 지문도 그대로여서 방문자의 캐시가 유지된다.
-      writeFileSync(join(temp, 'src/v3/motion.js'), `// comment only\n\n${jsSource.replace('\n', '\n    // https://example.invalid/not-code\n')}`);
+      writeFileSync(join(temp, 'src/motion.js'), `// comment only\n\n${jsSource.replace('\n', '\n    // https://example.invalid/not-code\n')}`);
       run();
       expect.soft(readFileSync(join(temp, 'docs/index.html')).equals(once.html), '주석만 바꾸면 HTML 동일').toBe(true);
       expect.soft(readFileSync(join(temp, `docs/assets/v3/motion.${jsFp}.js`)).equals(once.js), '주석만 바꾸면 JS 동일').toBe(true);
@@ -739,10 +738,10 @@ test('(e) 지문 계약: 잠금·V2 불변, 2지문 일치, 런타임 참조 0, 
         ['블록 주석', '/* first\n   second */'],
         ['문법 오류', 'const = 1;'],
       ]) {
-        writeFileSync(join(temp, 'src/v3/motion.js'), `${jsSource}\n${extra}\n`);
+        writeFileSync(join(temp, 'src/motion.js'), `${jsSource}\n${extra}\n`);
         let status = 0;
         try {
-          execFileSync(process.execPath, [join(temp, 'scripts/fingerprint-v3.mjs')], { cwd: temp, stdio: 'pipe' });
+          execFileSync(process.execPath, [join(temp, 'scripts/build.mjs')], { cwd: temp, stdio: 'pipe' });
         } catch (error) {
           status = error.status;
         }
@@ -752,7 +751,7 @@ test('(e) 지문 계약: 잠금·V2 불변, 2지문 일치, 런타임 참조 0, 
       }
 
       const changed = `${jsSource}\nconst fingerprintProbe = 1;\n`;
-      writeFileSync(join(temp, 'src/v3/motion.js'), changed);
+      writeFileSync(join(temp, 'src/motion.js'), changed);
       const changedPublished = publishedModule(changed);
       const jsFp2 = sha256(changedPublished).slice(0, 12);
       expect.soft(jsFp2, 'JS 원본 변경 뒤 새 지문').not.toBe(jsFp);

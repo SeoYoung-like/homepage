@@ -59,7 +59,7 @@ export default defineConfig({
   projects,
   webServer: {
     // Pages MIME 표(.js application/javascript; charset=utf-8)와 텍스트 LF 정규화를 쓰는 Node 서버.
-    command: `node tests/v3/helpers/static-server.mjs --root docs --port ${port}`,
+    command: `node tests/helpers/static-server.mjs --root docs --port ${port}`,
     url: baseURL,
     // 여러 worktree가 같은 포트를 쓴다. 떠 있는 서버를 재사용하면 다른 worktree의 docs/를 검사하게 된다.
     reuseExistingServer: false,

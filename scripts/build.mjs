@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFile
 import { join, resolve } from 'node:path';
 import { Script } from 'node:vm';
 
-// V3 게시 지문 스크립트(CSS·모션 JS). Node 내장 모듈만 쓴다.
+// 게시 스크립트(CSS·모션 JS). Node 내장 모듈만 쓴다.
 // 원본 LF 정규화(JS는 주석 줄·들여쓰기·빈 줄도 뺀다) → 게시할 바이트의 SHA-256 앞 12자리
 // → docs/site.<fp>.css·docs/assets/v3/motion.<fp>.js 쓰기
 // → docs/index.html의 stylesheet·module script 참조 갱신 → 새 문서도 공개 중인 문서도 부르지 않는 CSS/JS 삭제.
@@ -15,8 +15,8 @@ const root = process.cwd();
 const docsDir = resolve(root, 'docs');
 const assetsDir = join(docsDir, 'assets', 'v3');
 const indexPath = join(docsDir, 'index.html');
-const cssSourcePath = resolve(root, 'src/v3/site.css');
-const jsSourcePath = resolve(root, 'src/v3/motion.js');
+const cssSourcePath = resolve(root, 'src/site.css');
+const jsSourcePath = resolve(root, 'src/motion.js');
 
 // 공개 중인 문서(마지막으로 받은 origin/main의 index.html)가 부르는 파일 이름.
 // 방금 그 문서를 연 브라우저가 캐시가 끝날 때까지 부르므로 이번 공개까지는 남기고, 다음 빌드 때 지운다.
@@ -37,12 +37,12 @@ const hash12 = (bytes) => createHash('sha256').update(bytes).digest('hex').slice
 // 모듈에서 주석 줄·들여쓰기·빈 줄만 뺀다. 이름과 줄 나눔은 그대로다.
 // 문자열이나 블록 주석이 줄을 넘어가면 이 방법으로 뜻이 바뀔 수 있으므로 그런 원본은 받지 않는다.
 function stripModule(source) {
-  if (source.includes('/*')) throw new Error('src/v3/motion.js: 블록 주석은 줄 단위로 뺄 수 없다. 줄 주석(//)을 쓴다');
+  if (source.includes('/*')) throw new Error('src/motion.js: 블록 주석은 줄 단위로 뺄 수 없다. 줄 주석(//)을 쓴다');
   const lines = source.split('\n');
   // 줄마다 붙이는 이 꼬리는 코드에서는 주석이고, 문자열이나 템플릿 안에서는 문법 오류다.
   const probe = lines.map((line) => `${line} //\${)`).join('\n');
   try {
-    new Script(`'use strict';${probe}`, { filename: 'src/v3/motion.js' });
+    new Script(`'use strict';${probe}`, { filename: 'src/motion.js' });
   } catch (error) {
     // 스택의 첫 줄이 "파일:줄"이다.
     throw new Error(`${error.stack.split('\n')[0]}: 문법 오류이거나 문자열이 줄을 넘어간다 (${error.message})`);
@@ -125,7 +125,7 @@ if (existsSync(assetsDir)) {
   }
 }
 
-console.log(`fingerprint-v3 css: ${cssOutputName} (${cssBytes.length} bytes, sha256 ${cssFp})`);
-console.log(`fingerprint-v3 js: assets/v3/${jsOutputName} (${jsBytes.length} bytes, sha256 ${jsFp})`);
-if (removedCss.length > 0) console.log(`removed stale V3 CSS: ${removedCss.join(', ')}`);
-if (removedJs.length > 0) console.log(`removed stale V3 JS: ${removedJs.join(', ')}`);
+console.log(`build css: ${cssOutputName} (${cssBytes.length} bytes, sha256 ${cssFp})`);
+console.log(`build js: assets/v3/${jsOutputName} (${jsBytes.length} bytes, sha256 ${jsFp})`);
+if (removedCss.length > 0) console.log(`removed stale CSS: ${removedCss.join(', ')}`);
+if (removedJs.length > 0) console.log(`removed stale JS: ${removedJs.join(', ')}`);

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { waitRunning } from '../v3/helpers/wait-state.mjs';
+import { waitRunning } from '../helpers/wait-state.mjs';
 
 // V2 브랜드·문구·글자 체계·반응형 검사(FR-001~008·011·012·014(b)(c), US1·US2·US5).
 // 기대 문구는 V2 수용 원고 44조각 + C4-A r6 출처표 C-18 단계 번호(01~05, T026 확인 대상)다.

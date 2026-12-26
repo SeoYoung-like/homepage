@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
-import { createTestContext } from './helpers/context-mode.mjs';
+import { createTestContext } from '../helpers/context-mode.mjs';
 
 // T005 정적 칩 레이어·화면 검사(FR-001~003·006·011~014·017(b)(d), SC-001·002·003·005·006·011).
 // 사례 (a)~(l)는 tasks.md T005와 design-handoff r2 / C4-A r6 / r6-reference-measurements.json에서 고정한다.
@@ -20,8 +20,6 @@ const V1_CSS = 'site.f641f8f41f65.css';
 const V2_CSS = 'site.180c7ddd8cf2.css';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const cssFingerprint = (bytes) => sha256(Buffer.from(bytes.toString('latin1').replaceAll('\r\n', '\n'), 'latin1')).slice(0, 12);
-
 // 인계본 r6-reference-measurements.json layouts (box_tolerance_css_px = 2).
 // 390x844는 2026-12-26에 소개 문구가 길어진 만큼 옮긴 값이다. 조작 상자는 T008(b)에서 잰다.
 const LAYOUT = {
@@ -1097,31 +1095,31 @@ test('(j) B-02: 인라인 칩 .art가 고정 I/O·BUS·CORE 판과 라벨을 갖
 
 // 사례 (l) 공통: 지문 스크립트(CSS 단독) 격리 사본 실행 — 생성·결정성·변경·이전 삭제·V2 2경로/lock 불변.
 test('(l) 지문 스크립트(CSS): site.<12hex>.css 생성·HTML 갱신·두 번 동일·원본 변경·이전 V3 CSS 삭제·V2 2경로/lock 불변', async () => {
-  const scriptPath = resolve(ROOT, 'scripts/fingerprint-v3.mjs');
+  const scriptPath = resolve(ROOT, 'scripts/build.mjs');
   const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'));
-  expect.soft(pkg.scripts?.['build:v3'], 'package.json scripts.build:v3').toBe('node scripts/fingerprint-v3.mjs');
-  expect.soft(existsSync(scriptPath), 'scripts/fingerprint-v3.mjs 존재').toBe(true);
+  expect.soft(pkg.scripts?.['build'], 'package.json scripts.build').toBe('node scripts/build.mjs');
+  expect.soft(existsSync(scriptPath), 'scripts/build.mjs 존재').toBe(true);
   if (!existsSync(scriptPath)) return;
 
   const legacy = ['.nojekyll', 'brand.png'];
   const temp = mkdtempSync(join(tmpdir(), 'v3-fingerprint-'));
   try {
-    mkdirSync(join(temp, 'src/v3'), { recursive: true });
+    mkdirSync(join(temp, 'src'), { recursive: true });
     mkdirSync(join(temp, 'docs'), { recursive: true });
     mkdirSync(join(temp, 'scripts'), { recursive: true });
-    cpSync(resolve(ROOT, 'src/v3/site.css'), join(temp, 'src/v3/site.css'));
-    if (existsSync(resolve(ROOT, 'src/v3/motion.js'))) cpSync(resolve(ROOT, 'src/v3/motion.js'), join(temp, 'src/v3/motion.js'));
+    cpSync(resolve(ROOT, 'src/site.css'), join(temp, 'src/site.css'));
+    if (existsSync(resolve(ROOT, 'src/motion.js'))) cpSync(resolve(ROOT, 'src/motion.js'), join(temp, 'src/motion.js'));
     cpSync(resolve(ROOT, 'docs'), join(temp, 'docs'), { recursive: true });
     cpSync(resolve(ROOT, 'package-lock.json'), join(temp, 'package-lock.json'));
     cpSync(resolve(ROOT, 'package.json'), join(temp, 'package.json'));
-    cpSync(scriptPath, join(temp, 'scripts/fingerprint-v3.mjs'));
+    cpSync(scriptPath, join(temp, 'scripts/build.mjs'));
     const legacyBefore = Object.fromEntries(legacy.map((path) => [path, sha256(readFileSync(join(temp, 'docs', path)))]));
     const lockBefore = sha256(readFileSync(join(temp, 'package-lock.json')));
     writeFileSync(join(temp, 'docs/site.aaaaaaaaaaaa.css'), 'stale generated\n');
 
-    const source = readFileSync(join(temp, 'src/v3/site.css'), 'utf8').replaceAll('\r\n', '\n');
+    const source = readFileSync(join(temp, 'src/site.css'), 'utf8').replaceAll('\r\n', '\n');
     const fp = sha256(Buffer.from(source, 'utf8')).slice(0, 12);
-    const run = () => execFileSync(process.execPath, [join(temp, 'scripts/fingerprint-v3.mjs')], { cwd: temp, encoding: 'utf8' });
+    const run = () => execFileSync(process.execPath, [join(temp, 'scripts/build.mjs')], { cwd: temp, encoding: 'utf8' });
 
     run();
     const generated = readFileSync(join(temp, `docs/site.${fp}.css`));
@@ -1143,7 +1141,7 @@ test('(l) 지문 스크립트(CSS): site.<12hex>.css 생성·HTML 갱신·두 �
     expect.soft(readFileSync(join(temp, `docs/site.${fp}.css`)).equals(cssOnce), '두 번 실행 CSS 동일').toBe(true);
 
     const changed = `${source}/* fingerprint change probe */\n`;
-    writeFileSync(join(temp, 'src/v3/site.css'), changed);
+    writeFileSync(join(temp, 'src/site.css'), changed);
     const fp2 = sha256(Buffer.from(changed, 'utf8')).slice(0, 12);
     expect.soft(fp2, '원본 변경 뒤 새 지문').not.toBe(fp);
     run();
@@ -1202,7 +1200,7 @@ test('(m) 구형 브라우저: svh·overflow clip을 몰라도 앞 선언으로 
 
 // 사례 (n) 공통: 쓰지 않는 변수와 정의 없는 변수가 없다.
 test('(n) CSS 변수는 정의한 것을 모두 쓰고 쓰는 것이 모두 정의돼 있다', () => {
-  const css = readFileSync(resolve(ROOT, 'src/v3/site.css'), 'utf8');
+  const css = readFileSync(resolve(ROOT, 'src/site.css'), 'utf8');
   const all = `${css}\n${readFileSync(resolve(ROOT, 'docs/index.html'), 'utf8')}`;
   const defined = new Set([...all.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]));
   const used = new Set([...all.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]));

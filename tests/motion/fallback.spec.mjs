@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/test';
 import { open, stat, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTestContext, SCREEN_CONDITIONS } from './helpers/context-mode.mjs';
-import { addMotionProbe, readMotionProbe } from './helpers/motion-probe.mjs';
-import { resizePage } from './helpers/resize-page.mjs';
-import { waitRunning } from './helpers/wait-state.mjs';
+import { createTestContext, SCREEN_CONDITIONS } from '../helpers/context-mode.mjs';
+import { addMotionProbe, readMotionProbe } from '../helpers/motion-probe.mjs';
+import { resizePage } from '../helpers/resize-page.mjs';
+import { waitRunning } from '../helpers/wait-state.mjs';
 import {
   MOTION_PATH_RE,
   installErrorProbe,
@@ -27,7 +27,7 @@ import {
   runningRafRecords,
   adaptiveReadRecords,
   computeAdaptiveTimeline,
-} from './helpers/motion-faults.mjs';
+} from '../helpers/motion-faults.mjs';
 
 // T011 실패 주입 행렬(F1~F11c, F15) 검사. plan.md "실패 주입 행렬" r2가 원본이다.
 // F1·F2는 T010 기준 특성화, 나머지는 T010 최소 모션에서 실패해야 한다(Red).

@@ -4,7 +4,7 @@
   "scripts": {
     "test": "playwright test",
     "test:quick": "playwright test --project=chromium-1440x900 --project=chromium-390x844",
-    "build:v3": "node scripts/fingerprint-v3.mjs"
+    "build": "node scripts/build.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1"

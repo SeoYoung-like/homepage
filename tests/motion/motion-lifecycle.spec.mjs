@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { createTestContext, SCREEN_CONDITIONS, projectConditions } from './helpers/context-mode.mjs';
-import { addMotionProbe, readMotionProbe, MOTION_CONTROL, matrixTranslateY, productForbiddenListeners } from './helpers/motion-probe.mjs';
-import { waitPauseSettled } from './helpers/hold-motion.mjs';
-import { resizePage } from './helpers/resize-page.mjs';
-import { waitBg, waitRunning } from './helpers/wait-state.mjs';
+import { createTestContext, SCREEN_CONDITIONS } from '../helpers/context-mode.mjs';
+import { addMotionProbe, readMotionProbe, productForbiddenListeners } from '../helpers/motion-probe.mjs';
+import { waitPauseSettled } from '../helpers/hold-motion.mjs';
+import { resizePage } from '../helpers/resize-page.mjs';
+import { waitBg, waitRunning } from '../helpers/wait-state.mjs';
 import {
   installStorageProbe,
   addLifecycleProbe,
@@ -13,8 +13,7 @@ import {
   launchBfcacheBrowser,
   openRealTab,
   productListeners,
-  productObservers,
-} from './helpers/motion-lifecycle.mjs';
+} from '../helpers/motion-lifecycle.mjs';
 import {
   MOTION_PATH_RE,
   installErrorProbe,
@@ -26,7 +25,7 @@ import {
   installAnimateThrow,
   installLowEnd,
   installGradeMediaControl,
-} from './helpers/motion-faults.mjs';
+} from '../helpers/motion-faults.mjs';
 
 // T014 모션 정지 조작·비방해·수명·렌더 부담 검사. plan r2 렌더러 상태 계약·F12/F12b/F13/F14·B-10/B-12/B-13/B-14·SC-001이 원본이다.
 // 실제 T013 후보에서 먼저 실패(Red)를 기록하고 T015 구현 뒤 Green을 확인한다.
@@ -41,11 +40,6 @@ const GRADES = {
   Q30: { count: 122, steps: 120, start: (4000 * 28) / 120, step: 4000 / 120 },
 };
 
-const viewportKey = (page) => {
-  const { width, height } = page.viewportSize();
-  return `${width}x${height}`;
-};
-const gradeFor = (page) => SCREEN_CONDITIONS[viewportKey(page)].grade;
 async function waitUntil(fn, { timeout = 6000, interval = 40 } = {}) {
   const started = Date.now();
   while (Date.now() - started < timeout) {

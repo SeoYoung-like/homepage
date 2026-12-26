@@ -271,15 +271,3 @@ export function productListeners(instrumentation) {
     .map((item) => `${item.target}:${item.type}`)
     .sort();
 }
-
-export function productObservers(instrumentation) {
-  return instrumentation?.observers?.active ?? 0;
-}
-
-export function diffCounts(before, after) {
-  return {
-    animations: after.animations - before.animations,
-    listeners: after.productListeners.length - before.productListeners.length,
-    observers: after.observerCount - before.observerCount,
-  };
-}

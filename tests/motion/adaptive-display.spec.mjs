@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { SCREEN_CONDITIONS, createTestContext } from './helpers/context-mode.mjs';
-import { installDisplaySim } from './helpers/display-sim.mjs';
-import { computeAdaptiveTimeline } from './helpers/motion-faults.mjs';
+import { SCREEN_CONDITIONS, createTestContext } from '../helpers/context-mode.mjs';
+import { installDisplaySim } from '../helpers/display-sim.mjs';
+import { computeAdaptiveTimeline } from '../helpers/motion-faults.mjs';
 
 // 적응 판정(plan D-25 개정)이 "느린 기기"만 잡고 "화면 주사율·위상"은 잡지 않는지 확인한다.
 // 가상 화면(helpers/display-sim.mjs)이 실제 제품 모듈에 결정적인 프레임을 준다. 실제 시간으로 재는 F11·F11b와 짝이다.

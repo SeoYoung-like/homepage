@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { createTestContext } from '../v3/helpers/context-mode.mjs';
-import { holdMotion, releaseMotion } from '../v3/helpers/hold-motion.mjs';
-import { waitRunning } from '../v3/helpers/wait-state.mjs';
+import { createTestContext } from '../helpers/context-mode.mjs';
+import { holdMotion, releaseMotion } from '../helpers/hold-motion.mjs';
+import { waitRunning } from '../helpers/wait-state.mjs';
 
 // CSS 파일 이름의 지문: 커밋(LF) 내용의 SHA-256 앞 12자리. CRLF로 체크아웃한 작업본도 같은 값이 나와야 한다.
 const cssVersion = (css) => createHash('sha256').update(css.replace(/\r\n/g, '\n')).digest('hex').slice(0, 12);

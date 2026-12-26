@@ -11,7 +11,7 @@ import {
   normalizePublishedBytes,
   readPublishedBytes,
   startPublishedServer,
-} from './helpers/published-server.mjs';
+} from '../helpers/published-server.mjs';
 
 // T004 게시 계약 보호 검사(FR-016·FR-017·FR-018, US6-1 일부, SC-008·SC-015 일부).
 // a30c8f6에서 이미 지켜진 계약의 특성화이며, 이후 V3 CSS·모션 JS 후보에서도 계속 통과해야 한다.
@@ -590,9 +590,9 @@ test('(g) 빌드는 공개 중인 문서가 부르는 CSS·JS를 남기고 나�
     return new Map(await Promise.all(files.map(async (relative) => [relative, sha256(await readFile(join(temp, 'docs', relative)))])));
   };
   const changeAndBuild = async (mark) => {
-    await appendFile(join(temp, 'src/v3/site.css'), `/* ${mark} */\n`);
-    await appendFile(join(temp, 'src/v3/motion.js'), `\nconst ${mark} = 1;\n`);
-    execFileSync(process.execPath, ['scripts/fingerprint-v3.mjs'], { cwd: temp });
+    await appendFile(join(temp, 'src/site.css'), `/* ${mark} */\n`);
+    await appendFile(join(temp, 'src/motion.js'), `\nconst ${mark} = 1;\n`);
+    execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: temp });
     return hashes();
   };
   try {

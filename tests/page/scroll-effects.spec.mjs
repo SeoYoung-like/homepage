@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { createTestContext } from '../v3/helpers/context-mode.mjs';
-import { waitRunning } from '../v3/helpers/wait-state.mjs';
+import { createTestContext } from '../helpers/context-mode.mjs';
+import { waitRunning } from '../helpers/wait-state.mjs';
 
 // V2 스크롤 전환·모션·대체 상태 검사(FR-009·FR-011·FR-013, US4, SC-004).
 // 전환 대상·속성·범위·값은 디자인 인계 v2.1(design.md) "스크롤 전환" 표에서 가져온 고정 상수다.
@@ -8,28 +8,6 @@ import { waitRunning } from '../v3/helpers/wait-state.mjs';
 const RESUME = 'https://seoyoung-like.github.io/blueseo-resume/';
 const GITHUB = 'https://github.com/SeoYoung-like';
 const HERO = 'main#main > section#top';
-
-const PANEL_START_BG = { r: 16, g: 34, b: 54, a: 0.4 };
-const PANEL_MID_BG = { r: 16, g: 34, b: 54, a: 0.64 };
-const PANEL_END_BG = { r: 16, g: 34, b: 54, a: 0.88 };
-const BORDER_START = { r: 27, g: 49, b: 70, a: 1 };
-const BORDER_MID = { r: 39, g: 63.5, b: 87, a: 1 };
-const BORDER_END = { r: 51, g: 78, b: 104, a: 1 };
-
-const parseColor = (css) => {
-  const match = css.match(/rgba?\(([^)]+)\)/);
-  const parts = match[1].split(',').map((value) => parseFloat(value));
-  return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
-};
-
-const expectColor = (css, expected, label, tolerance = 1.2, alphaTolerance = 0.03) => {
-  const actual = parseColor(css);
-  for (const key of ['r', 'g', 'b']) {
-    const limit = key === 'g' && expected === BORDER_MID ? 1.5 : tolerance;
-    expect.soft(Math.abs(actual[key] - expected[key]), `${label}.${key} ${css} ≈ ${JSON.stringify(expected)}`).toBeLessThanOrEqual(limit);
-  }
-  expect.soft(Math.abs(actual.a - expected.a), `${label}.a ${css} ≈ ${JSON.stringify(expected)}`).toBeLessThanOrEqual(alphaTolerance);
-};
 
 const contrastChannel = (value) => {
   const c = value / 255;
@@ -40,22 +18,6 @@ const contrastRatio = (a, b) => {
   const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (high + 0.05) / (low + 0.05);
 };
-
-function extractBlock(css, marker) {
-  const start = css.indexOf(marker);
-  if (start < 0) return null;
-  const open = css.indexOf('{', start);
-  if (open < 0) return null;
-  let depth = 0;
-  for (let i = open; i < css.length; i += 1) {
-    if (css[i] === '{') depth += 1;
-    else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) return { start, end: i + 1, body: css.slice(open + 1, i) };
-    }
-  }
-  return null;
-}
 
 const instantScroll = async (page, top) => {
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top);

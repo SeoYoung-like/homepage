@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
-import { PAGES_MIME, mimeTypeFor, normalizePublishedBytes } from './helpers/static-server.mjs';
+import { PAGES_MIME, mimeTypeFor, normalizePublishedBytes } from '../helpers/static-server.mjs';
 import {
   SCREEN_CONDITIONS,
   TEST_USE,
@@ -14,9 +14,9 @@ import {
   hostTouchPoints,
   projectConditions,
   screenConditions,
-} from './helpers/context-mode.mjs';
-import { addInstrumentation, readInstrumentation, resetInstrumentation } from './helpers/instrumentation.mjs';
-import { waitRunning } from './helpers/wait-state.mjs';
+} from '../helpers/context-mode.mjs';
+import { addInstrumentation, readInstrumentation, resetInstrumentation } from '../helpers/instrumentation.mjs';
+import { waitRunning } from '../helpers/wait-state.mjs';
 
 // T002 harness smoke: 기본 webServer(MIME·LF), 공용 context/모드 매핑, 계측 initScript 골격,
 // 엔진별 WAAPI 가용·rAF 빈도·실제 context 조건을 확인한다. 제품 동작 검사가 아니다.

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { createTestContext } from '../v3/helpers/context-mode.mjs';
+import { createTestContext } from '../helpers/context-mode.mjs';
 
 // V2 메타데이터·공유 미리보기 검사(FR-010·FR-012·FR-003, US3, SC-006).
 // 기대 문구는 디자인 인계 v2.1(design.md) 메타데이터 표에서 가져온 고정 상수다. 대체 텍스트는 V3 공유 이미지에 맞췄다(D-22 r4).

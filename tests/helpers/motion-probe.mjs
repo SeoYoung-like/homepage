@@ -1423,11 +1423,6 @@ export function matrixTranslateY(matrix) {
   return Number.isFinite(parts[5]) ? parts[5] : null;
 }
 
-export function parseCssRgb(css) {
-  const parts = String(css ?? '').match(/[\d.]+/g)?.map(Number) ?? [];
-  return parts.slice(0, 3);
-}
-
 export function maxChannelDelta(actual, expected) {
   return Math.max(...actual.slice(0, 3).map((value, index) => Math.abs(value - expected[index])));
 }

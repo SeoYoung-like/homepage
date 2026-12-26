@@ -84,16 +84,11 @@ export function createPublishedServer({ docsDir, basePath = PAGES_BASE_PATH, doc
     }
   });
 
-  return {
-    server,
-    setDocument(next) {
-      documentBytes = toBytes(next);
-    },
-  };
+  return server;
 }
 
 export async function startPublishedServer({ docsDir, basePath = PAGES_BASE_PATH, document = null, host = '127.0.0.1' } = {}) {
-  const { server, setDocument } = createPublishedServer({ docsDir, basePath, document });
+  const server = createPublishedServer({ docsDir, basePath, document });
   await new Promise((resolvePromise, reject) => {
     const onError = (error) => {
       server.off('listening', onListening);
@@ -116,7 +111,6 @@ export async function startPublishedServer({ docsDir, basePath = PAGES_BASE_PATH
     basePath,
     docsDir: resolve(docsDir),
     baseURL: `http://${host}:${port}${basePath}`,
-    setDocument,
     close: () => new Promise((done) => server.close(done)),
   };
 }
