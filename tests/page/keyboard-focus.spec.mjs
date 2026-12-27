@@ -10,9 +10,10 @@ const fingerprinted = (css) => `site.${cssVersion(css)}.css`;
 // V1 HTML이 실제로 가리키는 stylesheet. 파일 이름을 검사에 적어 두지 않는다.
 const stylesheetHref = (html) => html.match(/<link rel="stylesheet" href="([^"]*)">/)?.[1];
 
-// T008(i) 조작 보임 분기: 건너뛰기 → 모션 조작 → Resume → GitHub → Footer 탐색 3개
+// T008(i) 조작 보임 분기: 건너뛰기 → 음악 버튼 → 모션 조작 → Resume → GitHub → Footer 탐색 3개
 const TAB_ORDER = [
   { label: '건너뛰기', href: '#main' },
+  { label: '음악 버튼', sound: true },
   { label: '모션 조작', button: true },
   { label: 'Resume', href: 'https://seoyoung-like.github.io/blueseo-resume/' },
   { label: 'GitHub', href: 'https://github.com/SeoYoung-like' },
@@ -153,7 +154,9 @@ test('(a) 키보드 순서의 모든 링크와 보이는 모션 조작에 2px �
     await page.keyboard.press('Tab');
     await waitFocusSettled(page);
     const link = await focused(page);
-    if (expected.button) {
+    if (expected.sound) {
+      expect.soft([link.tag, link.className, link.name], 'Tab 순서 음악 버튼').toEqual(['BUTTON', 'sound-toggle', 'BGM off']);
+    } else if (expected.button) {
       expect.soft(link.tag, 'Tab 순서 모션 조작').toBe('BUTTON');
       expect.soft(link.ariaLabel, 'C-30 조작 이름').toBe('배경 움직임 정지');
       expect.soft(link.ariaPressed, '조작 초기 상태').toBe('false');

@@ -99,7 +99,7 @@ test('(b) 현재 커밋 docs 트리는 허용된 게시 경로만 담고 기획�
       allowedRelative.has(relative) ||
       /^site\.[0-9a-f]{12}\.css$/.test(relative) ||
       /^assets\/og-image\.[0-9a-f]{12}\.png$/.test(relative) ||
-      /^assets\/v3\/motion\.[0-9a-f]{12}\.js$/.test(relative) ||
+      /^assets\/v3\/(?:motion|sound)\.[0-9a-f]{12}\.js$/.test(relative) ||
       /^[a-z0-9-]+\.[0-9a-f]{12}\.js$/.test(relative);
     expect.soft(permitted, `${name}: 허용 목록 밖 게시 경로`).toBe(true);
   }

@@ -37,7 +37,7 @@ const REQUIRED_MIME = Object.freeze({
   '.webp': 'image/webp',
 });
 const ALLOWED_MODULE_SRC = /^\.\/assets\/v3\/motion\.[0-9a-f]{12}\.js$/;
-const ALLOWED_JS_PATH = /^assets\/v3\/motion\.[0-9a-f]{12}\.js$/;
+const ALLOWED_JS_PATH = /^assets\/v3\/(?:motion|sound)\.[0-9a-f]{12}\.js$/;
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT });
 const gitText = (...args) => git(...args).toString('utf8').trim();
@@ -336,11 +336,14 @@ test('(b) 현재 커밋 docs/ 트리 = V2 2경로·index.html·index.html이 참
     document.match(/<script\b[^>]*\btype="module"[^>]*\bsrc="\.\/(assets\/v3\/motion\.[0-9a-f]{12}\.js)"/)?.[1],
     document.match(/<meta\b[^>]*\bproperty="og:image"[^>]*\bcontent="https:\/\/seoyoung-like\.github\.io\/homepage\/(assets\/og-image\.[0-9a-f]{12}\.png)"/)?.[1],
   ];
-  const required = new Set([...Object.keys(V2_PATHS), 'index.html', ...assetsOf(html)]);
+  const soundOf = (document) => document.match(/<script\b[^>]*\bsrc="\.\/(assets\/v3\/sound\.[0-9a-f]{12}\.js)"/)?.[1];
+  const required = new Set([...Object.keys(V2_PATHS), 'index.html', ...assetsOf(html), soundOf(html)]);
   // 공개 중인 문서(origin/main)가 부르는 파일은 한 번 더 남긴다. 방금 그 문서를 연 브라우저가 캐시가 끝날 때까지 부른다.
   const published = new Map(docsTree('origin/main').map(({ relative, blob }) => [relative, blob]));
   const committed = new Map(files.map(({ relative, blob }) => [relative, blob]));
-  for (const relative of assetsOf(gitBlob('origin/main:docs/index.html').toString('utf8'))) {
+  const current = gitBlob('origin/main:docs/index.html').toString('utf8');
+  // 배경 음악이 없던 공개본에서는 음악 파일을 찾지 않는다.
+  for (const relative of [...assetsOf(current), ...[soundOf(current)].filter(Boolean)]) {
     required.add(relative);
     expect.soft(committed.get(relative), `${relative}: 공개본과 같은 blob`).toBe(published.get(relative));
   }

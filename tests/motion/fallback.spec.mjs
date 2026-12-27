@@ -1286,7 +1286,7 @@ test('(F15) 새 문서 3개 F5b/F7b/F7c 실패 종료 뒤 제품 리스너·관�
             || (item.target === 'Animation' && item.type === 'cancel');
         })
         .map((item) => `${item.target}:${item.type}`);
-      expect.soft(productListeners, `F15 ${scenario} 제품 리스너 잔여 pageshow 1`).toEqual(['window:pageshow']);
+      expect.soft(productListeners, `F15 ${scenario} 제품 리스너 잔여 pageshow 1`).toEqual(['window:pageshow', 'button.sound-toggle:click']);
       expect.soft(instrumentation.observers.active, `F15 ${scenario} 관찰자 잔여 0`).toBe(0);
       expect.soft(instrumentation.errors, `F15 ${scenario} 계측 오류 0`).toEqual([]);
       console.log(`(F15 ${scenario}) bg=${motion.bg}/${motion.reason} created=${probe.animations.length} cancelCalls=${probe.calls.cancel.length} productListeners=${JSON.stringify(productListeners)} observersActive=${instrumentation.observers.active} listenersActive=${JSON.stringify(instrumentation.listeners.active.map((item) => `${item.target}:${item.type}`))}`);

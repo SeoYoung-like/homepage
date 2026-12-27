@@ -344,8 +344,8 @@ const waitMotionRunning = async (page) => {
 
 test('(h) 키보드 내부 앵커 포커스에서는 포커스 스크롤이 즉시 이동하고 rapid Tab→Enter에도 제목이 화면 안이며 일반 smooth는 유지된다', async ({ page }) => {
   const footerHashes = ['#top', '#about', '#areas'];
-  // T008(i) 조작 보임 분기: 보이는 모션 조작이 Tab 수에 +1로 더해진다(5/6/7).
-  const tabCount = { '#top': 5, '#about': 6, '#areas': 7 };
+  // T008(i) 조작 보임 분기: 보이는 음악 버튼과 모션 조작이 Tab 수에 +2로 더해진다(6/7/8).
+  const tabCount = { '#top': 6, '#about': 7, '#areas': 8 };
   await page.goto('/');
   await waitMotionRunning(page);
 

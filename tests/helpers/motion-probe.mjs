@@ -1409,11 +1409,12 @@ export const REFERENCE_FRAMES = {
 };
 
 // 인계본 r6-reference-measurements.json layouts의 조작 상자(보이는 running 상태).
+// 2026-12-27 오른쪽 끝에 음악 버튼을 두면서 왼쪽으로 옮겼다(PC 84+10px, 휴대폰 72+10px).
 export const MOTION_CONTROL = Object.freeze({
-  '1440x900': [1274, 37.796875, 46, 46],
-  '1280x720': [1154, 30.234375, 46, 46],
-  '390x844': [321.625, 14, 44, 44],
-  '360x740': [292, 14, 44, 44],
+  '1440x900': [1180, 37.796875, 46, 46],
+  '1280x720': [1060, 30.234375, 46, 46],
+  '390x844': [239.625, 14, 44, 44],
+  '360x740': [210, 14, 44, 44],
 });
 
 export function matrixTranslateY(matrix) {

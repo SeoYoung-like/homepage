@@ -46,7 +46,6 @@ Node.js가 필요합니다.
 
 ```bash
 npm ci
-npx playwright install chromium
 
 # 로컬에서 보기: http://127.0.0.1:4300
 node tests/helpers/static-server.mjs --root docs --port 4300
@@ -54,10 +53,11 @@ node tests/helpers/static-server.mjs --root docs --port 4300
 # src/를 고친 뒤 docs/에 반영
 npm run build
 
-# 빠른 검사(Chromium, PC와 휴대폰 크기)
+# 빠른 검사(설치된 Chrome, PC와 휴대폰 크기)
 npm run test:quick
 
-# 전체 검사(설치된 Chrome도 필요)
+# 전체 검사(Chrome과 Playwright의 Chromium)
+npx playwright install chromium
 npm test
 ```
 

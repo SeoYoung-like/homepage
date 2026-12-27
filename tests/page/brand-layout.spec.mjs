@@ -457,6 +457,7 @@ test('(f) 특성화: 금지 항목·주소 규칙을 지키고 외부 링크는 
       value: el.getAttribute('href') ?? el.getAttribute('src') ?? el.getAttribute('srcset'),
     })),
     buttons: [...document.querySelectorAll('button')].map((el) => ({
+      className: el.className,
       hidden: el.hasAttribute('hidden'),
       ariaPressed: el.getAttribute('aria-pressed'),
       ariaLabel: el.getAttribute('aria-label'),
@@ -508,15 +509,19 @@ test('(f) 특성화: 금지 항목·주소 규칙을 지키고 외부 링크는 
   expect.soft(data.anchors.filter((href) => /^https?:\/\//i.test(href)).sort(), '외부 a[href] 두 개').toEqual([RESUME, GITHUB].sort());
   expect.soft(data.anchors.length, '전체 앵커 수').toBe(6);
   expect.soft(linkNames.slice().sort(), '접근성 트리 링크 이름 전체').toEqual(['About', 'Development Areas', 'GitHub (외부 사이트)', 'Resume (외부 사이트)', '맨 위', '본문으로 건너뛰기'].sort());
-  // T008(i) 조작 보임 분기: DOM 버튼 1개·표시, 접근성 트리 버튼 1개(이름 있는 모션 조작), 앵커 6 유지.
-  expect.soft(data.buttons.length, 'DOM 버튼 수(보이는 조작 1개)').toBe(1);
+  // T008(i) 조작 보임 분기: DOM 버튼은 음악·모션 둘 다 표시, 접근성 트리에도 이름 있는 버튼 둘, 앵커 6 유지.
+  expect.soft(data.buttons.length, 'DOM 버튼 수(음악·모션)').toBe(2);
   for (const button of data.buttons) {
     expect.soft(!button.hidden && button.visible, '조작 표시 상태').toBe(true);
+    if (button.className === 'sound-toggle') {
+      expect.soft(button.ariaPressed, '음악 버튼은 aria-pressed를 쓰지 않음').toBeNull();
+      continue;
+    }
     expect.soft(button.ariaPressed, '조작 aria-pressed').toBe('false');
     expect.soft(button.ariaLabel, 'C-30 조작 이름').toBe('배경 움직임 정지');
     expect.soft(button.beforeNav, '조작 DOM 위치(링크 목록 앞)').toBe(true);
   }
-  expect.soft(buttonNames, '접근성 트리 버튼 이름(보임)').toEqual(['배경 움직임 정지']);
+  expect.soft(buttonNames, '접근성 트리 버튼 이름(보임)').toEqual(['BGM off', '배경 움직임 정지']);
   expect.soft(data.disabled, '비활성 CTA').toBe(0);
   expect.soft(data.assetRefs.map((item) => item.value), 'V3 문서의 구 배경 미참조').not.toContain('./assets/hero-optics.svg');
   await expect(page.locator('#top .art')).toHaveCount(1);
@@ -600,7 +605,7 @@ test('(g) 특성화: 구조·순서·제목 계층과 lang="en" 범위가 계약
   expect.soft(structure.footerAboutLang, 'Footer 링크 lang').toEqual([['#top', null], ['#about', 'en'], ['#areas', 'en']]);
   expect.soft(structure.closingLang, '감사 문구 lang=en').toBe('en');
   expect.soft(structure.closingAfterAreas, '감사 문구는 main의 마지막, Development Areas 뒤').toBe(true);
-  expect.soft(structure.langEnCount, 'lang=en 요소 수').toBe(13);
+  expect.soft(structure.langEnCount, 'lang=en 요소 수').toBe(14);
   expect.soft(structure.koreanWithEn, '한국어 문장 요소에 lang=en 없음').toEqual([]);
   for (const text of structure.langEn) {
     expect.soft(/[\uac00-\ud7a3]/.test(text), `lang=en 요소에 한글 없음: ${text}`).toBe(false);

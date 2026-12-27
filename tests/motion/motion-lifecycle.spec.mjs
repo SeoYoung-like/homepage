@@ -338,10 +338,10 @@ test('(a1) 조작 표시·키보드 Enter/Space·포인터 정지/재생: 같은
     const buttonHandle = await page.locator('.motion-toggle').elementHandle();
     const grade = await gradeFromPage(page);
 
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    // 건너뛰기 → 음악 버튼 → 모션 조작
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
     const focusedButton = await readActiveElement(page);
-    expect.soft(focusedButton.isButton, 'Tab 두 번째 = 모션 조작').toBe(true);
+    expect.soft(focusedButton.isButton, 'Tab 세 번째 = 모션 조작').toBe(true);
     expect.soft(focusedButton.focusVisible, '조작 :focus-visible').toBe(true);
     expect.soft(focusedButton.outlineStyle, '조작 포커스 실선').toBe('solid');
     expect.soft(focusedButton.outlineWidth, '조작 포커스 폭 ≥2').toBeGreaterThanOrEqual(2);
@@ -582,13 +582,13 @@ test('(b) Tab 순서·칩 장식 포커스 불가·접근성 트리 미노출·�
     expect.soft(structure.buttonHidden, 'running 조작 표시').toBe(false);
 
     const tabbed = [];
-    for (let index = 0; index < 7; index += 1) {
+    for (let index = 0; index < 8; index += 1) {
       await page.keyboard.press('Tab');
       await waitStableFocus(page);
       const active = await readActiveElement(page);
       tabbed.push(active.isButton ? 'BUTTON' : active.href ?? active.text);
     }
-    expect.soft(tabbed, '실제 Tab 순서').toEqual(['#main', 'BUTTON', RESUME, GITHUB, '#top', '#about', '#areas']);
+    expect.soft(tabbed, '실제 Tab 순서').toEqual(['#main', 'OFF', 'BUTTON', RESUME, GITHUB, '#top', '#about', '#areas']);
 
     const cdp = await context.newCDPSession(page);
     const { nodes } = await cdp.send('Accessibility.getFullAXTree');
@@ -1510,9 +1510,12 @@ test('(g2) JS 참조 관찰: 실제 정지·재생·등급·화면 밖·bfcache�
       // CSS 이름은 내용이 바뀔 때마다 달라지므로 문서가 실제로 참조하는 하나만 허용한다.
       const stylesheets = await page.evaluate(() => [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.href));
       expect.soft(stylesheets, '문서가 참조하는 지문 CSS 1개').toEqual([expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/site\.[0-9a-f]{12}\.css$/)]);
+      const sounds = await page.evaluate(() => [...document.querySelectorAll('script[defer]')].map((script) => script.src));
+      expect.soft(sounds, '문서가 참조하는 배경 음악 JS 1개').toEqual([expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/assets\/v3\/sound\.[0-9a-f]{12}\.js$/)]);
       const allowed = new Set([
         baseURL + '/',
         ...stylesheets,
+        ...sounds,
         baseURL + '/brand.png',
         ...diagnostics.motionRequests.map((request) => request.url),
       ]);

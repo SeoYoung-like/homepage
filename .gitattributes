@@ -1,0 +1,2 @@
+# Windows에서 받아도 줄바꿈을 LF로 둔다. 검사가 공개 파일에 CR이 없는지 본다.
+* text=auto eol=lf

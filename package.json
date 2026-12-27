@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
-    "test:quick": "playwright test --project=chromium-1440x900 --project=chromium-390x844",
+    "test:quick": "playwright test --project=chrome-1440x900 --project=chrome-390x844",
     "build": "node scripts/build.mjs"
   },
   "devDependencies": {

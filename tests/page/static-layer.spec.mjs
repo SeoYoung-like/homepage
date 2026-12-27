@@ -247,9 +247,13 @@ test('(a) 정적 칩 구조·정적 자세·숨김 조작 마크업과 DOM 위�
       `.art 첫 화면 안 ${JSON.stringify(info.artBox)} / ${width}x${height}`).toBe(true);
   }
 
-  expect.soft(info.buttons.length, '조작 버튼 수').toBe(1);
-  if (info.buttons.length === 1) {
-    const [button] = info.buttons;
+  // 버튼은 음악(BGM)과 움직임 정지 두 개다. JavaScript가 없으면 둘 다 숨는다.
+  expect.soft(info.buttons.map((item) => item.className), '조작 버튼 둘').toEqual(['sound-toggle', 'motion-toggle']);
+  for (const sound of info.buttons.filter((item) => item.className === 'sound-toggle')) {
+    expect.soft([sound.type, sound.hidden, sound.ariaPressed], '음악 버튼 type·hidden·aria-pressed 없음').toEqual(['button', true, null]);
+  }
+  const button = info.buttons.find((item) => item.className === 'motion-toggle');
+  if (button) {
     expect.soft(button.className, '조작 클래스').toContain('motion-toggle');
     expect.soft(button.type, '조작 type').toBe('button');
     expect.soft(button.hidden, '조작 hidden').toBe(true);
@@ -558,6 +562,7 @@ test('(f) 특성화: 금지 항목·주소 규칙을 지키고 버튼은 이름�
       value: el.getAttribute('href') ?? el.getAttribute('src') ?? el.getAttribute('srcset'),
     })),
     buttons: [...document.querySelectorAll('button')].map((el) => ({
+      className: el.className,
       hidden: el.hasAttribute('hidden'),
       ariaPressed: el.getAttribute('aria-pressed'),
       ariaLabel: el.getAttribute('aria-label'),
@@ -606,9 +611,10 @@ test('(f) 특성화: 금지 항목·주소 규칙을 지키고 버튼은 이름�
   expect.soft(data.anchors.length, '전체 앵커 수').toBe(6);
   expect.soft(linkNames.slice().sort(), '접근성 트리 링크 이름 전체').toEqual(['About', 'Development Areas', 'GitHub (외부 사이트)', 'Resume (외부 사이트)', '맨 위', '본문으로 건너뛰기'].sort());
   expect.soft(buttonNames, '숨김 조작은 접근성 트리 버튼에 없음').toEqual([]);
-  expect.soft(data.buttons.length <= 1, '허용 버튼 최대 1개').toBe(true);
+  expect.soft(data.buttons.length <= 2, '허용 버튼 최대 2개(음악·움직임)').toBe(true);
   for (const button of data.buttons) {
     expect.soft(button.hidden && !button.visible, '조작 숨김 상태').toBe(true);
+    if (button.className === 'sound-toggle') continue;
     expect.soft(button.ariaPressed, '조작 aria-pressed').toBe('false');
     expect.soft(button.ariaLabel, '조작 이름').toBe('배경 움직임 정지');
     expect.soft(button.beforeNav, '조작 DOM 위치').toBe(true);
